@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using AmwalPay.Ecr.Internal;
@@ -30,7 +31,9 @@ namespace AmwalPay.Ecr.WebService
             // Set for inquiry-by-reference; ignored for stan-based inquiry.
             string originalMerchantReference = "",
             string merchantReference = "",
-            string transactionDateTime = "")
+            string transactionDateTime = "",
+            // Sale only; every other operation leaves it out.
+            IReadOnlyList<EcrCustomField>? customFields = null)
         {
             if (type == EcrTransactionType.Settlement)
             {
@@ -59,6 +62,7 @@ namespace AmwalPay.Ecr.WebService
             }
 
             var reference = EcrMessage.ResolveMerchantReference(merchantReference);
+            var customField = type == EcrTransactionType.Sale ? EcrCustomFields.Encode(customFields) : null;
             var wireDateTime = transactionDateTime.Length != 0 ? transactionDateTime : Timestamp();
             var body = new JsonObject
             {
@@ -80,6 +84,7 @@ namespace AmwalPay.Ecr.WebService
             {
                 case EcrTransactionType.Sale:
                     body["amount"] = Padded(amountMinorUnits);
+                    if (customField != null) body[EcrCustomFields.Field] = customField;
                     break;
                 case EcrTransactionType.Void:
                     body["stan"] = EcrMessage.PaddedStan(stan);

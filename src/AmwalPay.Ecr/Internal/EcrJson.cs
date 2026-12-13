@@ -59,6 +59,9 @@ namespace AmwalPay.Ecr.Internal
         /// <summary>Compact JSON text.</summary>
         public static string Write(JsonNode node) => node.ToJsonString(WriteOptions);
 
+        /// <summary><paramref name="text"/> as a quoted, escaped JSON string literal, with the same escaping as <see cref="Write"/>.</summary>
+        public static string Quote(string text) => JsonValue.Create(text)!.ToJsonString(WriteOptions);
+
         /// <summary>The text of a scalar: a string unquoted, a number or boolean as written.</summary>
         public static string Content(JsonValue value) =>
             value.TryGetValue<string>(out var text) ? text : value.ToJsonString(WriteOptions);

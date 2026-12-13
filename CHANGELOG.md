@@ -4,6 +4,32 @@ Notable changes to `AmwalPay.Ecr`. The format is based on Keep a Changelog 1.1.0
 release can add API or change behaviour (1.0.2 did both): pin an exact version and read
 the entry before you upgrade.
 
+## 1.0.5 (unreleased)
+
+No existing member changed signature or was removed.
+
+### Added
+
+- `sale` accepts optional `customFields` (≤10 label/value pairs) sent as `customField`;
+  printed on the POS receipt. New response code 30 (format error).
+  - New type `EcrCustomField(label, value)` with `MaxFields` (10), `MaxLabelLength` (50)
+    and `MaxValueLength` (250).
+  - New overloads `SaleAsync(amount, merchantReference, customFields, cancellationToken)`
+    on `EcrTerminal`, `EcrOpenedSession`, and `EcrWebServiceTerminal`. The existing
+    `SaleAsync(amount, merchantReference, cancellationToken)` is unchanged.
+  - `EcrWebServiceSaleRequest.CustomFields` (init property), written by
+    `EcrWebServiceRequestJson.Sale`.
+  - Wi-Fi, USB cable and Web Service. Sale only; not App to App. The value is a JSON
+    string holding a JSON object in list order, e.g.
+    `"customField":"{\"Table\":\"12\",\"Waiter\":\"Ali\"}"`, and is signed like any
+    other field. Null or empty leaves the key out.
+  - Checked before anything is sent; a broken rule throws `ArgumentException`, as an
+    invalid merchant reference does: at most 10 fields; label 1 to 50 characters after
+    trimming and unique; value at most 250 characters (empty allowed); no `&`, `=` or
+    control characters in either. The label is trimmed; the value is sent as given.
+  - A terminal that refuses the field answers `Declined` with `ResponseCode` `30`
+    (format error). No transaction was started: correct the field and send a new sale.
+
 ## 1.0.4 (2026-11-18)
 
 No existing member changed signature or was removed.

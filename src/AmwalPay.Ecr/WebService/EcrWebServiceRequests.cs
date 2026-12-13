@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text.Json.Nodes;
 
 namespace AmwalPay.Ecr.WebService
@@ -23,7 +24,16 @@ namespace AmwalPay.Ecr.WebService
         string MerchantReference = "",
         string CurrencyCode = "512",
         string EcrId = "ECR01",
-        string TransactionDateTime = "") : IEcrWebServiceRequest;
+        string TransactionDateTime = "") : IEcrWebServiceRequest
+    {
+        /// <summary>
+        /// Label/value pairs printed on the receipt, in list order, sent as
+        /// <c>customField</c>. Null or empty sends none. An init property rather
+        /// than a constructor parameter, so the constructor and <c>Deconstruct</c>
+        /// keep their shape. See <see cref="EcrCustomField"/> for the limits.
+        /// </summary>
+        public IReadOnlyList<EcrCustomField>? CustomFields { get; init; }
+    }
 
     /// <param name="Stan">Receipt number (STAN) of the transaction to void.</param>
     public sealed record EcrWebServiceVoidRequest(
@@ -123,7 +133,8 @@ namespace AmwalPay.Ecr.WebService
                 ecrId: request.EcrId,
                 amountMinorUnits: request.AmountMinorUnits,
                 merchantReference: request.MerchantReference,
-                transactionDateTime: request.TransactionDateTime).Json;
+                transactionDateTime: request.TransactionDateTime,
+                customFields: request.CustomFields).Json;
 
         public static JsonObject Void(EcrWebServiceVoidRequest request, string secureHashKey = "") =>
             EcrWebServiceMessage.Build(

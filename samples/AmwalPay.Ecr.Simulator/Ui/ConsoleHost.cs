@@ -218,6 +218,7 @@ public sealed class ConsoleHost
             }
         }
         if (form.ShowMerchantReference) form.MerchantReference = Prompt("Merchant reference (optional)", "");
+        if (form.ShowCustomFields) form.CustomFieldRows = PromptCustomFields();
         if (form.ShowOtherTerminalSwitch)
         {
             Console.Write("Original on another terminal? [y/N]: ");
@@ -233,6 +234,7 @@ public sealed class ConsoleHost
             if (form.Errors.ReceiptNumber != null) Console.WriteLine("  " + form.Errors.ReceiptNumber);
             if (form.Errors.OriginalReference != null) Console.WriteLine("  " + form.Errors.OriginalReference);
             if (form.Errors.MerchantReference != null) Console.WriteLine("  " + form.Errors.MerchantReference);
+            if (form.Errors.CustomFields != null) Console.WriteLine("  " + form.Errors.CustomFields);
             if (form.Errors.OriginalTerminalId != null) Console.WriteLine("  " + form.Errors.OriginalTerminalId);
             return;
         }
@@ -286,6 +288,25 @@ public sealed class ConsoleHost
                 }
                 break;
         }
+    }
+
+    // Up to EcrCustomField.MaxFields label/value pairs for the receipt; an empty
+    // label ends the list.
+    private static IReadOnlyList<(string Label, string Value)> PromptCustomFields()
+    {
+        Console.Write("Add receipt custom fields? [y/N]: ");
+        if (!(Console.ReadLine() ?? "").Trim().StartsWith("y", StringComparison.OrdinalIgnoreCase))
+        {
+            return Array.Empty<(string Label, string Value)>();
+        }
+        var rows = new List<(string Label, string Value)>();
+        while (rows.Count < EcrCustomField.MaxFields)
+        {
+            var label = Prompt($"Custom field {rows.Count + 1} label (blank to finish)", "");
+            if (label.Trim().Length == 0) break;
+            rows.Add((label, Prompt($"Custom field {rows.Count + 1} value", "")));
+        }
+        return rows;
     }
 
     private void ShowLog()
