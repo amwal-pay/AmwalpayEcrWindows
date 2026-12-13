@@ -4,7 +4,7 @@ Notable changes to `AmwalPay.Ecr`. The format is based on Keep a Changelog 1.1.0
 release can add API or change behaviour (1.0.2 did both): pin an exact version and read
 the entry before you upgrade.
 
-## 1.0.5 (unreleased)
+## 1.0.5 (2026-12-13)
 
 No existing member changed signature or was removed.
 
