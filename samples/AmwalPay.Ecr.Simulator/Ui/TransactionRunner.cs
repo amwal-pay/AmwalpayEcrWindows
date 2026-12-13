@@ -87,6 +87,7 @@ public static class TransactionRunner
                 EcrTransactionType.Sale => await session.SaleAsync(
                     request.Amount!.Value,
                     reference,
+                    request.CustomFields,
                     cancellationToken).ConfigureAwait(false),
                 EcrTransactionType.Void => await session.VoidAsync(
                     request.ReceiptNumber,

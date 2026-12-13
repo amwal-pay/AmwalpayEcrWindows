@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,9 +35,21 @@ namespace AmwalPay.Ecr
             _api = new HttpEcrWebServiceApi(_config, _logger, http);
         }
 
-        public async Task<EcrResult> SaleAsync(
+        public Task<EcrResult> SaleAsync(
             decimal amount,
             string merchantReference = "",
+            CancellationToken cancellationToken = default) =>
+            SaleAsync(amount, merchantReference, customFields: null, cancellationToken);
+
+        /// <summary>
+        /// A sale with label/value pairs printed on the receipt, in list order,
+        /// sent as <c>customField</c> on the <c>/Ecr/sale</c> body.
+        /// </summary>
+        /// <exception cref="ArgumentException">A field breaks a rule on <see cref="EcrCustomField"/>. Nothing was sent.</exception>
+        public async Task<EcrResult> SaleAsync(
+            decimal amount,
+            string merchantReference,
+            IReadOnlyList<EcrCustomField>? customFields,
             CancellationToken cancellationToken = default)
         {
             var ids = BackendIds();
@@ -45,7 +58,8 @@ namespace AmwalPay.Ecr
                 EcrTransactionType.Sale,
                 ids.Value,
                 merchantReference,
-                amountMinorUnits: ToMinorUnits(amount, _config.MinorUnitDigits));
+                amountMinorUnits: ToMinorUnits(amount, _config.MinorUnitDigits),
+                customFields: customFields);
             var response = await _api.PostJsonAsync(EcrWebServiceOperation.Sale, body, cancellationToken).ConfigureAwait(false);
             return response.ToEcrResult(reference, _config.MinorUnitDigits);
         }
@@ -164,7 +178,8 @@ namespace AmwalPay.Ecr
         /// <para>
         /// Call when the cashier taps Close receipt — the same explicit action as
         /// Wi‑Fi / USB  <c>CLOSE_RECEIPT</c>. Not invoked automatically by
-        /// <see cref="SaleAsync"/> / <see cref="VoidAsync"/> / <see cref="RefundAsync"/>.
+        /// <see cref="SaleAsync(decimal, string, IReadOnlyList{EcrCustomField}, CancellationToken)"/> /
+        /// <see cref="VoidAsync"/> / <see cref="RefundAsync"/>.
         /// </para>
         /// </summary>
         /// <param name="originalMerchantReference">The money-moving operation's reference.</param>
@@ -328,7 +343,8 @@ namespace AmwalPay.Ecr
             long? amountMinorUnits = null,
             string stan = "",
             string originalTransactionDate = "",
-            string originalMerchantReference = "")
+            string originalMerchantReference = "",
+            IReadOnlyList<EcrCustomField>? customFields = null)
         {
             var built = EcrWebServiceMessage.Build(
                 type: type,
@@ -342,7 +358,8 @@ namespace AmwalPay.Ecr
                 originalMerchantReference: originalMerchantReference,
                 merchantReference: merchantReference,
                 currencyCode: _config.CurrencyCode,
-                ecrId: _config.EcrId);
+                ecrId: _config.EcrId,
+                customFields: customFields);
             WebServiceHttpLog.Operation(
                 _logger, type.MessageType(), built.Reference, _terminalSerial, ids.MerchantId, ids.TerminalId);
             return (built.Reference, built.Json);

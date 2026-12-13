@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -56,10 +57,22 @@ namespace AmwalPay.Ecr
             return await _web.ProbeReachabilityAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        public Task<EcrResult> SaleAsync(decimal amount, string merchantReference = "", CancellationToken cancellationToken = default)
+        public Task<EcrResult> SaleAsync(decimal amount, string merchantReference = "", CancellationToken cancellationToken = default) =>
+            SaleAsync(amount, merchantReference, customFields: null, cancellationToken);
+
+        /// <summary>
+        /// A sale with label/value pairs printed on the receipt, in list order.
+        /// Wi-Fi, USB cable and Web Service carry them as <c>customField</c>.
+        /// </summary>
+        /// <exception cref="ArgumentException">A field breaks a rule on <see cref="EcrCustomField"/>. Nothing was sent.</exception>
+        public Task<EcrResult> SaleAsync(
+            decimal amount,
+            string merchantReference,
+            IReadOnlyList<EcrCustomField>? customFields,
+            CancellationToken cancellationToken = default)
         {
-            if (_local != null) return _local.SaleAsync(amount, merchantReference, cancellationToken);
-            if (_web != null) return _web.SaleAsync(amount, merchantReference, cancellationToken);
+            if (_local != null) return _local.SaleAsync(amount, merchantReference, customFields, cancellationToken);
+            if (_web != null) return _web.SaleAsync(amount, merchantReference, customFields, cancellationToken);
             throw NoTransport();
         }
 

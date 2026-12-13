@@ -10,13 +10,15 @@ public sealed class FormErrors
     public string? OriginalTerminalId { get; init; }
     public string? OriginalReference { get; init; }
     public string? MerchantReference { get; init; }
+    public string? CustomFields { get; init; }
 
     public bool Any =>
         Amount != null
         || ReceiptNumber != null
         || OriginalTerminalId != null
         || OriginalReference != null
-        || MerchantReference != null;
+        || MerchantReference != null
+        || CustomFields != null;
 }
 
 public sealed record TransactionRequest(
@@ -27,7 +29,8 @@ public sealed record TransactionRequest(
     string OriginalTerminalId = "",
     string TransactionDate = "",
     string OriginalReference = "",
-    string MerchantReference = "")
+    string MerchantReference = "",
+    IReadOnlyList<EcrCustomField>? CustomFields = null)
 {
     public bool LooksUpByReference => OriginalReference.Length != 0;
 }
@@ -47,12 +50,20 @@ public sealed class TransactionFormState
     public bool LookUpByReference { get; set; }
     public string OriginalReference { get; set; } = "";
     public string MerchantReference { get; set; } = "";
+
+    /// <summary>
+    /// Receipt custom fields as typed, in grid order. Rows with both cells blank
+    /// are ignored. Sale only.
+    /// </summary>
+    public IReadOnlyList<(string Label, string Value)> CustomFieldRows { get; set; } =
+        Array.Empty<(string Label, string Value)>();
     public FormErrors Errors { get; set; } = new();
 
     public bool ShowOtherTerminalSwitch => Type.AllowsOtherTerminal();
     public bool ShowOriginalTerminal => Type.AllowsOtherTerminal() && UseOtherTerminal;
     public bool ShowReferenceSwitch => Type == EcrTransactionType.Inquiry;
     public bool ShowMerchantReference => Type == EcrTransactionType.Sale;
+    public bool ShowCustomFields => Type == EcrTransactionType.Sale;
     public bool LooksUpByReference => ShowReferenceSwitch && LookUpByReference;
 
     public bool ShowReceiptNumber => Type.RequiresOriginalStan() && !LooksUpByReference;
@@ -97,6 +108,8 @@ public sealed class TransactionFormState
             ? "Enter the reference the transaction was sent with"
             : null;
         var merchantRefError = ShowMerchantReference ? MerchantReferenceError(MerchantReference) : null;
+        var customFields = ShowCustomFields ? FilledCustomFields(CustomFieldRows) : new List<EcrCustomField>();
+        var customFieldsError = ShowCustomFields ? CustomFieldsError(customFields) : null;
         var terminalError = ShowOriginalTerminal && string.IsNullOrWhiteSpace(OriginalTerminalId)
             ? "Enter the terminal the original was taken on"
             : null;
@@ -108,6 +121,7 @@ public sealed class TransactionFormState
             OriginalTerminalId = terminalError,
             OriginalReference = referenceError,
             MerchantReference = merchantRefError,
+            CustomFields = customFieldsError,
         };
 
         if (errors.Any)
@@ -131,9 +145,62 @@ public sealed class TransactionFormState
             OriginalReference: LooksUpByReference ? OriginalReference.Trim() : "",
             MerchantReference: LooksUpByReference
                 ? ""
-                : ShowMerchantReference ? MerchantReference.Trim() : "");
+                : ShowMerchantReference ? MerchantReference.Trim() : "",
+            CustomFields: customFields.Count == 0 ? null : customFields);
 
         return (this, request);
+    }
+
+    private static List<EcrCustomField> FilledCustomFields(IReadOnlyList<(string Label, string Value)> rows)
+    {
+        var fields = new List<EcrCustomField>();
+        foreach (var (label, value) in rows)
+        {
+            if (string.IsNullOrWhiteSpace(label) && string.IsNullOrEmpty(value)) continue;
+            fields.Add(new EcrCustomField(label.Trim(), value ?? ""));
+        }
+        return fields;
+    }
+
+    // Same rules the SDK enforces (it throws ArgumentException); checked here so the
+    // operator sees which row to fix instead of an exception.
+    private static string? CustomFieldsError(IReadOnlyList<EcrCustomField> fields)
+    {
+        if (fields.Count > EcrCustomField.MaxFields)
+        {
+            return $"At most {EcrCustomField.MaxFields} custom fields";
+        }
+        var labels = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < fields.Count; i++)
+        {
+            var row = i + 1;
+            var label = fields[i].Label;
+            var value = fields[i].Value;
+            if (label.Length == 0) return $"Custom field {row}: enter a label";
+            if (label.Length > EcrCustomField.MaxLabelLength)
+            {
+                return $"Custom field {row}: a label is at most {EcrCustomField.MaxLabelLength} characters";
+            }
+            if (value.Length > EcrCustomField.MaxValueLength)
+            {
+                return $"Custom field {row}: a value is at most {EcrCustomField.MaxValueLength} characters";
+            }
+            if (HasForbidden(label) || HasForbidden(value))
+            {
+                return $"Custom field {row}: no '&', '=', line breaks or tabs";
+            }
+            if (!labels.Add(label)) return $"Custom field {row}: label \"{label}\" is already used";
+        }
+        return null;
+    }
+
+    private static bool HasForbidden(string text)
+    {
+        foreach (var c in text)
+        {
+            if (c is '&' or '=' || c < (char)0x20 || c == (char)0x7F) return true;
+        }
+        return false;
     }
 
     private static string? MerchantReferenceError(string value)

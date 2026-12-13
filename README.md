@@ -111,6 +111,19 @@ EcrResult result = await session.SaleAsync(1.234m, reference);
 
 Read `result` with the switch in [Read the result](#read-the-result).
 
+To print your own lines on the receipt, pass custom fields. The terminal prints them as `Label: Value`, in list order, just above the MERCHANT COPY / CUSTOMER COPY label, on both copies and on reprints. Two fields share a line when they fit on it together; otherwise a field has a line of its own, and long text wraps.
+
+```csharp
+var fields = new[]
+{
+    new EcrCustomField("Table", "12"),
+    new EcrCustomField("Waiter", "Ali"),
+};
+EcrResult result = await session.SaleAsync(1.234m, reference, fields);
+```
+
+Sale only, over Wi-Fi, USB cable, and Web Service (`EcrWebServiceSaleRequest.CustomFields` when you build the request yourself). App to App does not support it. Up to 10 fields. A label is 1 to 50 characters after trimming and unique; a value is up to 250 characters and may be empty. Neither may contain `&`, `=`, a line break, or another control character. A field that breaks a rule throws `ArgumentException` before anything is sent. A terminal that refuses the field answers `Declined` with `ResponseCode` `30` (format error) and starts no transaction: fix the field and send a new sale with a new reference.
+
 ### Void
 
 Cancels an earlier transaction for its full amount. No card. `receiptNumber` is the receipt number (STAN). `originalTerminalId` names another terminal when the original was not taken on this one. Web Service ignores it and uses the terminal in the plan. The void has its own merchant reference.
@@ -289,7 +302,7 @@ switch (result)
 | `Failed` and `Failure.Unreachable`    | Nothing was sent. Wi-Fi and USB only.                                                                                                                                  |
 | `Failed` and `Failure.OutcomeUnknown` | The request went out and the answer did not settle it: timeout, connection lost, malformed answer, or a signature that does not match. The payment may have completed. |
 | `Failed.Settled`                      | Wi-Fi or USB already inquired. `Recovered` is `EcrInquiry.Found`. Record that transaction.                                                                             |
-| `ArgumentException`                   | The call was rejected before anything was sent. A merchant reference longer than 32 characters, or one that contains a space, `&`, or `=`, throws here.                |
+| `ArgumentException`                   | The call was rejected before anything was sent. A merchant reference longer than 32 characters, or one that contains a space, `&`, or `=`, throws here, as does a custom field that breaks a rule. |
 | `OperationCanceledException`          | Your token cancelled the wait. The terminal may still complete a request that already left.                                                                            |
 
 An answer whose `nextStep` is `INQUIRE_BY_MERCHANT_REFERENCE` arrives as `Failed` (`Timeout` or `ConnectionLost`). That includes a Web Service timeout, a lost HTTP call, an empty or unreadable body, and an HTTP 5xx with nothing readable. `Failure.OutcomeUnknown` is false only for `Unreachable`.

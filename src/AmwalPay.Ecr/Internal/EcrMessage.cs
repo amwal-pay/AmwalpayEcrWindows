@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -55,9 +56,14 @@ namespace AmwalPay.Ecr.Internal
             string originalTerminalId,
             string originalDate,
             string originalReference = "",
-            string merchantReference = "")
+            string merchantReference = "",
+            IReadOnlyList<EcrCustomField>? customFields = null)
         {
             var reference = ResolveMerchantReference(merchantReference);
+            // Checked with the reference, before anything is built: a field the
+            // terminal would refuse is the caller's mistake, not a lost sale.
+            // Sale only; any other type never carries it.
+            var customField = type == EcrTransactionType.Sale ? EcrCustomFields.Encode(customFields) : null;
             var body = new JsonObject
             {
                 ["version"] = ProtocolVersion,
@@ -72,6 +78,10 @@ namespace AmwalPay.Ecr.Internal
             if (type.RequiresAmount())
             {
                 body["amount"] = MinorUnits(amount, config.MinorUnitDigits);
+            }
+            if (customField != null)
+            {
+                body[EcrCustomFields.Field] = customField;
             }
             if (type.RequiresOriginalStan() && !string.IsNullOrWhiteSpace(originalStan))
             {

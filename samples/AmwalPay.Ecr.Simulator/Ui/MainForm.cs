@@ -17,6 +17,7 @@ public sealed class MainForm : Form
     private readonly TextBox _receipt = new();
     private readonly TextBox _originalReference = new();
     private readonly TextBox _merchantReference = new();
+    private readonly DataGridView _customFields = new();
     private readonly TextBox _originalTerminalId = new();
     private readonly DateTimePicker _originalDate = new();
     private readonly CheckBox _lookUpByReference = new();
@@ -38,6 +39,7 @@ public sealed class MainForm : Form
     private readonly Label _receiptLabel = new();
     private readonly Label _referenceLabel = new();
     private readonly Label _merchantRefLabel = new();
+    private readonly Label _customFieldsLabel = new();
     private readonly Label _dateLabel = new();
     private readonly Label _otherTerminalLabel = new();
 
@@ -155,6 +157,10 @@ public sealed class MainForm : Form
 
         _merchantRefLabel.Text = "Merchant reference";
         AddLabeled(root, row++, _merchantRefLabel, _merchantReference);
+
+        _customFieldsLabel.Text = "Receipt custom fields";
+        ConfigureCustomFieldsGrid();
+        AddLabeled(root, row++, _customFieldsLabel, _customFields);
 
         _useOtherTerminal.Text = "Original was on another terminal";
         _useOtherTerminal.AutoSize = true;
@@ -342,6 +348,53 @@ public sealed class MainForm : Form
         return panel;
     }
 
+    // Sale only: up to EcrCustomField.MaxFields label/value rows, printed on the
+    // receipt in grid order. The new-row line goes away once the grid is full.
+    private void ConfigureCustomFieldsGrid()
+    {
+        _customFields.Height = 150;
+        _customFields.AllowUserToAddRows = true;
+        _customFields.AllowUserToDeleteRows = true;
+        _customFields.AllowUserToResizeRows = false;
+        _customFields.RowHeadersWidth = 30;
+        _customFields.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        _customFields.Columns.Add(new DataGridViewTextBoxColumn
+        {
+            Name = "Label",
+            HeaderText = "Label",
+            MaxInputLength = EcrCustomField.MaxLabelLength,
+            FillWeight = 35,
+        });
+        _customFields.Columns.Add(new DataGridViewTextBoxColumn
+        {
+            Name = "Value",
+            HeaderText = "Value",
+            MaxInputLength = EcrCustomField.MaxValueLength,
+            FillWeight = 65,
+        });
+        _customFields.UserAddedRow += (_, _) => BeginInvoke(new Action(LimitCustomFieldRows));
+        _customFields.UserDeletedRow += (_, _) => BeginInvoke(new Action(LimitCustomFieldRows));
+    }
+
+    private void LimitCustomFieldRows()
+    {
+        var filled = _customFields.Rows.Cast<DataGridViewRow>().Count(r => !r.IsNewRow);
+        var allowMore = filled < EcrCustomField.MaxFields;
+        if (_customFields.AllowUserToAddRows != allowMore) _customFields.AllowUserToAddRows = allowMore;
+    }
+
+    private IReadOnlyList<(string Label, string Value)> CustomFieldRows()
+    {
+        _customFields.EndEdit();
+        return _customFields.Rows
+            .Cast<DataGridViewRow>()
+            .Where(r => !r.IsNewRow)
+            .Select(r => (
+                Convert.ToString(r.Cells[0].Value) ?? "",
+                Convert.ToString(r.Cells[1].Value) ?? ""))
+            .ToList();
+    }
+
     private static void AddLabeled(TableLayoutPanel table, int row, string label, Control field) =>
         AddLabeled(table, row, new Label { Text = label, AutoSize = true }, field);
 
@@ -481,6 +534,8 @@ public sealed class MainForm : Form
         _dateLabel.Visible = form.ShowOriginalDate;
         _merchantReference.Visible = form.ShowMerchantReference;
         _merchantRefLabel.Visible = form.ShowMerchantReference;
+        _customFields.Visible = form.ShowCustomFields;
+        _customFieldsLabel.Visible = form.ShowCustomFields;
         _useOtherTerminal.Visible = form.ShowOtherTerminalSwitch;
         _originalTerminalId.Visible = form.ShowOriginalTerminal;
         _otherTerminalLabel.Visible = form.ShowOriginalTerminal;
@@ -508,6 +563,9 @@ public sealed class MainForm : Form
             LookUpByReference = _lookUpByReference.Checked,
             OriginalReference = _originalReference.Text,
             MerchantReference = _merchantReference.Text,
+            CustomFieldRows = type == EcrTransactionType.Sale
+                ? CustomFieldRows()
+                : Array.Empty<(string Label, string Value)>(),
         };
 
         var (_, request) = form.Validated(terminal.SerialNumber);
@@ -519,6 +577,7 @@ public sealed class MainForm : Form
                 form.Errors.ReceiptNumber,
                 form.Errors.OriginalReference,
                 form.Errors.MerchantReference,
+                form.Errors.CustomFields,
                 form.Errors.OriginalTerminalId,
             }.Where(s => s != null)!);
             return;

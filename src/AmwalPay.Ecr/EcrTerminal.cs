@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -117,10 +118,28 @@ namespace AmwalPay.Ecr
             decimal amount,
             string merchantReference = "",
             CancellationToken cancellationToken = default) =>
-            RunAsync(
+            SaleAsync(amount, merchantReference, customFields: null, cancellationToken);
+
+        /// <summary>
+        /// Takes a payment, with label/value pairs printed on the receipt just above
+        /// the MERCHANT COPY / CUSTOMER COPY label.
+        /// </summary>
+        /// <param name="merchantReference">As on the overload above; pass <c>""</c> to have the SDK generate one.</param>
+        /// <param name="customFields">
+        /// Printed in this order, one <c>Label: Value</c> line each. Null or empty
+        /// sends none. See <see cref="EcrCustomField"/> for the limits.
+        /// </param>
+        /// <exception cref="ArgumentException">A field breaks a rule on <see cref="EcrCustomField"/>. Nothing was sent.</exception>
+        public Task<EcrResult> SaleAsync(
+            decimal amount,
+            string merchantReference,
+            IReadOnlyList<EcrCustomField>? customFields,
+            CancellationToken cancellationToken = default) =>
+            RunCoreAsync(
                 EcrTransactionType.Sale,
                 amount: amount,
                 merchantReference: merchantReference,
+                customFields: customFields,
                 cancellationToken: cancellationToken);
 
         /// <summary>
@@ -343,13 +362,32 @@ namespace AmwalPay.Ecr
         /// reports on a transaction rather than performing one, and so answers with
         /// <see cref="EcrInquiry"/> through <see cref="InquireAsync"/>.
         /// </summary>
-        public async Task<EcrResult> RunAsync(
+        public Task<EcrResult> RunAsync(
             EcrTransactionType type,
             decimal? amount = null,
             string originalStan = "",
             string originalTerminalId = "",
             string originalDate = "",
             string merchantReference = "",
+            CancellationToken cancellationToken = default) =>
+            RunCoreAsync(
+                type,
+                amount: amount,
+                originalStan: originalStan,
+                originalTerminalId: originalTerminalId,
+                originalDate: originalDate,
+                merchantReference: merchantReference,
+                customFields: null,
+                cancellationToken: cancellationToken);
+
+        private async Task<EcrResult> RunCoreAsync(
+            EcrTransactionType type,
+            decimal? amount = null,
+            string originalStan = "",
+            string originalTerminalId = "",
+            string originalDate = "",
+            string merchantReference = "",
+            IReadOnlyList<EcrCustomField>? customFields = null,
             CancellationToken cancellationToken = default)
         {
             if (!type.MovesMoney())
@@ -372,7 +410,8 @@ namespace AmwalPay.Ecr
                 originalStan: originalStan,
                 originalTerminalId: originalTerminalId,
                 originalDate: originalDate,
-                merchantReference: merchantReference);
+                merchantReference: merchantReference,
+                customFields: customFields);
 
             var answer = await ExchangeAsync(message, cancellationToken).ConfigureAwait(false);
             return answer.Failure != null
@@ -434,7 +473,8 @@ namespace AmwalPay.Ecr
             string originalTerminalId = "",
             string originalDate = "",
             string originalReference = "",
-            string merchantReference = "")
+            string merchantReference = "",
+            IReadOnlyList<EcrCustomField>? customFields = null)
         {
             var message = EcrMessage.Build(
                 type: type,
@@ -445,7 +485,8 @@ namespace AmwalPay.Ecr
                 originalTerminalId: originalTerminalId,
                 originalDate: originalDate,
                 originalReference: originalReference,
-                merchantReference: merchantReference);
+                merchantReference: merchantReference,
+                customFields: customFields);
 
             _logger.Debug($"Sending {type.MessageType()} {message.MerchantReference} to {_channel.Endpoint}");
             _logger.Debug(EcrJson.Write(message.Json));
