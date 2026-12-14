@@ -124,6 +124,18 @@ EcrResult result = await session.SaleAsync(1.234m, reference, fields);
 
 Sale only, over Wi-Fi, USB cable, and Web Service (`EcrWebServiceSaleRequest.CustomFields` when you build the request yourself). App to App does not support it. Up to 10 fields. A label is 1 to 50 characters after trimming and unique; a value is up to 250 characters and may be empty. Neither may contain `&`, `=`, a line break, or another control character. A field that breaks a rule throws `ArgumentException` before anything is sent. A terminal that refuses the field answers `Declined` with `ResponseCode` `30` (format error) and starts no transaction: fix the field and send a new sale with a new reference.
 
+#### How long the result stays on screen
+
+By default the terminal keeps the result screen (approved or declined) up for 15 seconds, then goes back to its idle screen for the next request. Pass `receiptTimeout`, in whole seconds from 1 to 60, to choose another time for this request:
+
+```csharp
+EcrResult result = await session.SaleAsync(1.234m, reference, customFields: null, receiptTimeout: 30);
+EcrResult voided = await session.VoidAsync("000123", "", "", receiptTimeout: 5);
+EcrSettlement settlement = await session.SettlementAsync("", receiptTimeout: 45);
+```
+
+Sale, Void, Refund and Settlement each have an overload that takes it, over Wi-Fi, USB cable and Web Service (`ReceiptTimeout` on the `EcrWebService*Request` records when you build the request yourself). It applies to whichever screen the operation ends on: approved, declined, or the settlement summary. Null keeps the terminal's default (`EcrReceiptTimeout.DefaultSeconds`). A value outside 1 to 60 throws `ArgumentOutOfRangeException` before anything is sent. It goes out as a JSON number and is signed like any other field; a terminal that receives an invalid value answers `ResponseCode` `30` and starts nothing. The operator's Close and a till's close receipt request still close the screen early.
+
 ### Void
 
 Cancels an earlier transaction for its full amount. No card. `receiptNumber` is the receipt number (STAN). `originalTerminalId` names another terminal when the original was not taken on this one. Web Service ignores it and uses the terminal in the plan. The void has its own merchant reference.

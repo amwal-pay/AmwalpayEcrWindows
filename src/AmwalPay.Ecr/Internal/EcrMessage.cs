@@ -57,9 +57,13 @@ namespace AmwalPay.Ecr.Internal
             string originalDate,
             string originalReference = "",
             string merchantReference = "",
-            IReadOnlyList<EcrCustomField>? customFields = null)
+            IReadOnlyList<EcrCustomField>? customFields = null,
+            int? receiptTimeout = null)
         {
             var reference = ResolveMerchantReference(merchantReference);
+            // Checked before anything is built, like the custom fields: a value the
+            // terminal would refuse with 30 never leaves the till.
+            var timeout = EcrReceiptTimeout.AppliesTo(type) ? EcrReceiptTimeout.Check(receiptTimeout) : null;
             // Checked with the reference, before anything is built: a field the
             // terminal would refuse is the caller's mistake, not a lost sale.
             // Sale only; any other type never carries it.
@@ -82,6 +86,11 @@ namespace AmwalPay.Ecr.Internal
             if (customField != null)
             {
                 body[EcrCustomFields.Field] = customField;
+            }
+            if (timeout != null)
+            {
+                // A JSON number, never text: the terminal refuses "30" as a string.
+                body[EcrReceiptTimeout.Field] = timeout.Value;
             }
             if (type.RequiresOriginalStan() && !string.IsNullOrWhiteSpace(originalStan))
             {

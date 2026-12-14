@@ -219,6 +219,11 @@ public sealed class ConsoleHost
         }
         if (form.ShowMerchantReference) form.MerchantReference = Prompt("Merchant reference (optional)", "");
         if (form.ShowCustomFields) form.CustomFieldRows = PromptCustomFields();
+        if (form.ShowReceiptTimeout)
+        {
+            form.ReceiptTimeoutText = Prompt(
+                $"Result screen seconds ({EcrReceiptTimeout.MinSeconds}-{EcrReceiptTimeout.MaxSeconds}, blank = {EcrReceiptTimeout.DefaultSeconds})", "");
+        }
         if (form.ShowOtherTerminalSwitch)
         {
             Console.Write("Original on another terminal? [y/N]: ");
@@ -235,6 +240,7 @@ public sealed class ConsoleHost
             if (form.Errors.OriginalReference != null) Console.WriteLine("  " + form.Errors.OriginalReference);
             if (form.Errors.MerchantReference != null) Console.WriteLine("  " + form.Errors.MerchantReference);
             if (form.Errors.CustomFields != null) Console.WriteLine("  " + form.Errors.CustomFields);
+            if (form.Errors.ReceiptTimeout != null) Console.WriteLine("  " + form.Errors.ReceiptTimeout);
             if (form.Errors.OriginalTerminalId != null) Console.WriteLine("  " + form.Errors.OriginalTerminalId);
             return;
         }

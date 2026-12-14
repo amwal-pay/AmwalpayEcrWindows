@@ -33,7 +33,9 @@ namespace AmwalPay.Ecr.WebService
             string merchantReference = "",
             string transactionDateTime = "",
             // Sale only; every other operation leaves it out.
-            IReadOnlyList<EcrCustomField>? customFields = null)
+            IReadOnlyList<EcrCustomField>? customFields = null,
+            // Sale, Void, Refund and Settlement; a JSON number of seconds, 1 to 60.
+            int? receiptTimeout = null)
         {
             if (type == EcrTransactionType.Settlement)
             {
@@ -45,7 +47,8 @@ namespace AmwalPay.Ecr.WebService
                     currencyCode: currencyCode,
                     ecrId: ecrId,
                     merchantReference: merchantReference,
-                    transactionDateTime: transactionDateTime);
+                    transactionDateTime: transactionDateTime,
+                    receiptTimeout: receiptTimeout);
             }
 
             if (type == EcrTransactionType.CloseReceipt)
@@ -63,6 +66,7 @@ namespace AmwalPay.Ecr.WebService
 
             var reference = EcrMessage.ResolveMerchantReference(merchantReference);
             var customField = type == EcrTransactionType.Sale ? EcrCustomFields.Encode(customFields) : null;
+            var timeout = EcrReceiptTimeout.AppliesTo(type) ? EcrReceiptTimeout.Check(receiptTimeout) : null;
             var wireDateTime = transactionDateTime.Length != 0 ? transactionDateTime : Timestamp();
             var body = new JsonObject
             {
@@ -79,6 +83,7 @@ namespace AmwalPay.Ecr.WebService
                 // (`RequestDateTimeIsRequired` when omitted).
                 ["requestDateTime"] = wireDateTime,
             };
+            if (timeout != null) body[EcrReceiptTimeout.Field] = timeout.Value;
 
             switch (type)
             {
@@ -176,9 +181,12 @@ namespace AmwalPay.Ecr.WebService
             string currencyCode = "512",
             string ecrId = "ECR01",
             string merchantReference = "",
-            string transactionDateTime = "")
+            string transactionDateTime = "",
+            // Settlement only; CheckReachability never passes it.
+            int? receiptTimeout = null)
         {
             var reference = EcrMessage.ResolveMerchantReference(merchantReference);
+            var timeout = EcrReceiptTimeout.Check(receiptTimeout);
             var wireDateTime = transactionDateTime.Length != 0 ? transactionDateTime : Timestamp();
             var body = new JsonObject
             {
@@ -192,6 +200,7 @@ namespace AmwalPay.Ecr.WebService
                 ["transactionDateTime"] = wireDateTime,
                 ["requestDateTime"] = wireDateTime,
             };
+            if (timeout != null) body[EcrReceiptTimeout.Field] = timeout.Value;
 
             var json = secureHashKey.Length == 0 ? body : WebServiceSecureHash.WithHash(body, secureHashKey);
             return (reference, json);

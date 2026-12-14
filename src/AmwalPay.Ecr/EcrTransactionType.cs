@@ -56,8 +56,8 @@ namespace AmwalPay.Ecr
 
         /// <summary>
         /// Closes the terminal's current batch and prints the settlement receipt.
-        /// Run it with <see cref="EcrTerminal.SettlementAsync"/> or
-        /// <see cref="EcrOpenedSession.SettlementAsync"/>. Wi-Fi and USB cable only.
+        /// Run it with <see cref="EcrTerminal.SettlementAsync(string, System.Threading.CancellationToken)"/> or
+        /// <see cref="EcrOpenedSession.SettlementAsync(string, System.Threading.CancellationToken)"/>. Wi-Fi and USB cable only.
         /// Not a menu choice — the till confirms with the cashier first, because
         /// the terminal starts as soon as the message arrives.
         /// </summary>

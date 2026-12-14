@@ -11,6 +11,7 @@ public sealed class FormErrors
     public string? OriginalReference { get; init; }
     public string? MerchantReference { get; init; }
     public string? CustomFields { get; init; }
+    public string? ReceiptTimeout { get; init; }
 
     public bool Any =>
         Amount != null
@@ -18,7 +19,8 @@ public sealed class FormErrors
         || OriginalTerminalId != null
         || OriginalReference != null
         || MerchantReference != null
-        || CustomFields != null;
+        || CustomFields != null
+        || ReceiptTimeout != null;
 }
 
 public sealed record TransactionRequest(
@@ -30,7 +32,8 @@ public sealed record TransactionRequest(
     string TransactionDate = "",
     string OriginalReference = "",
     string MerchantReference = "",
-    IReadOnlyList<EcrCustomField>? CustomFields = null)
+    IReadOnlyList<EcrCustomField>? CustomFields = null,
+    int? ReceiptTimeout = null)
 {
     public bool LooksUpByReference => OriginalReference.Length != 0;
 }
@@ -57,6 +60,12 @@ public sealed class TransactionFormState
     /// </summary>
     public IReadOnlyList<(string Label, string Value)> CustomFieldRows { get; set; } =
         Array.Empty<(string Label, string Value)>();
+
+    /// <summary>
+    /// Seconds the terminal keeps the result screen up, as typed. Blank keeps the
+    /// terminal's default (<see cref="EcrReceiptTimeout.DefaultSeconds"/>).
+    /// </summary>
+    public string ReceiptTimeoutText { get; set; } = "";
     public FormErrors Errors { get; set; } = new();
 
     public bool ShowOtherTerminalSwitch => Type.AllowsOtherTerminal();
@@ -64,6 +73,8 @@ public sealed class TransactionFormState
     public bool ShowReferenceSwitch => Type == EcrTransactionType.Inquiry;
     public bool ShowMerchantReference => Type == EcrTransactionType.Sale;
     public bool ShowCustomFields => Type == EcrTransactionType.Sale;
+    public bool ShowReceiptTimeout => Type is EcrTransactionType.Sale or EcrTransactionType.Void
+        or EcrTransactionType.Refund or EcrTransactionType.Settlement;
     public bool LooksUpByReference => ShowReferenceSwitch && LookUpByReference;
 
     public bool ShowReceiptNumber => Type.RequiresOriginalStan() && !LooksUpByReference;
@@ -110,6 +121,7 @@ public sealed class TransactionFormState
         var merchantRefError = ShowMerchantReference ? MerchantReferenceError(MerchantReference) : null;
         var customFields = ShowCustomFields ? FilledCustomFields(CustomFieldRows) : new List<EcrCustomField>();
         var customFieldsError = ShowCustomFields ? CustomFieldsError(customFields) : null;
+        var (receiptTimeout, receiptTimeoutError) = ShowReceiptTimeout ? ParseReceiptTimeout(ReceiptTimeoutText) : (null, null);
         var terminalError = ShowOriginalTerminal && string.IsNullOrWhiteSpace(OriginalTerminalId)
             ? "Enter the terminal the original was taken on"
             : null;
@@ -122,6 +134,7 @@ public sealed class TransactionFormState
             OriginalReference = referenceError,
             MerchantReference = merchantRefError,
             CustomFields = customFieldsError,
+            ReceiptTimeout = receiptTimeoutError,
         };
 
         if (errors.Any)
@@ -146,9 +159,26 @@ public sealed class TransactionFormState
             MerchantReference: LooksUpByReference
                 ? ""
                 : ShowMerchantReference ? MerchantReference.Trim() : "",
-            CustomFields: customFields.Count == 0 ? null : customFields);
+            CustomFields: customFields.Count == 0 ? null : customFields,
+            ReceiptTimeout: receiptTimeout);
 
         return (this, request);
+    }
+
+    /// <summary>Blank is the terminal's default; otherwise whole seconds, 1 to 60, digits only.</summary>
+    internal static (int? Seconds, string? Error) ParseReceiptTimeout(string text)
+    {
+        var trimmed = text.Trim();
+        if (trimmed.Length == 0) return (null, null);
+        var range = $"Result screen time is {EcrReceiptTimeout.MinSeconds} to {EcrReceiptTimeout.MaxSeconds} seconds";
+        if (!trimmed.All(char.IsAsciiDigit)) return (null, range + ", whole seconds only");
+        if (!int.TryParse(trimmed, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
+            || seconds < EcrReceiptTimeout.MinSeconds
+            || seconds > EcrReceiptTimeout.MaxSeconds)
+        {
+            return (null, range);
+        }
+        return (seconds, null);
     }
 
     private static List<EcrCustomField> FilledCustomFields(IReadOnlyList<(string Label, string Value)> rows)

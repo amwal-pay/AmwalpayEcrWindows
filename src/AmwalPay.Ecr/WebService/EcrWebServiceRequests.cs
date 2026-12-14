@@ -33,6 +33,12 @@ namespace AmwalPay.Ecr.WebService
         /// keep their shape. See <see cref="EcrCustomField"/> for the limits.
         /// </summary>
         public IReadOnlyList<EcrCustomField>? CustomFields { get; init; }
+
+        /// <summary>
+        /// Seconds the terminal keeps the approved or declined screen up, 1 to 60.
+        /// Null keeps the terminal's default (15). Sent as a JSON number; see <see cref="EcrReceiptTimeout"/>.
+        /// </summary>
+        public int? ReceiptTimeout { get; init; }
     }
 
     /// <param name="Stan">Receipt number (STAN) of the transaction to void.</param>
@@ -44,7 +50,14 @@ namespace AmwalPay.Ecr.WebService
         string MerchantReference = "",
         string CurrencyCode = "512",
         string EcrId = "ECR01",
-        string TransactionDateTime = "") : IEcrWebServiceRequest;
+        string TransactionDateTime = "") : IEcrWebServiceRequest
+    {
+        /// <summary>
+        /// Seconds the terminal keeps this operation's result screen up, 1 to 60.
+        /// Null keeps the terminal's default (15). Sent as a JSON number; see <see cref="EcrReceiptTimeout"/>.
+        /// </summary>
+        public int? ReceiptTimeout { get; init; }
+    }
 
     /// <param name="OriginalTransactionDate">Original transaction date as <c>yyyyMMdd</c>.</param>
     public sealed record EcrWebServiceRefundRequest(
@@ -57,7 +70,14 @@ namespace AmwalPay.Ecr.WebService
         string MerchantReference = "",
         string CurrencyCode = "512",
         string EcrId = "ECR01",
-        string TransactionDateTime = "") : IEcrWebServiceRequest;
+        string TransactionDateTime = "") : IEcrWebServiceRequest
+    {
+        /// <summary>
+        /// Seconds the terminal keeps this operation's result screen up, 1 to 60.
+        /// Null keeps the terminal's default (15). Sent as a JSON number; see <see cref="EcrReceiptTimeout"/>.
+        /// </summary>
+        public int? ReceiptTimeout { get; init; }
+    }
 
     /// <param name="OriginalTransactionDate">Original transaction date as <c>yyyyMMdd</c>.</param>
     /// <param name="OriginalMerchantReference">
@@ -87,7 +107,14 @@ namespace AmwalPay.Ecr.WebService
         string MerchantReference = "",
         string CurrencyCode = "512",
         string EcrId = "ECR01",
-        string TransactionDateTime = "") : IEcrWebServiceRequest;
+        string TransactionDateTime = "") : IEcrWebServiceRequest
+    {
+        /// <summary>
+        /// Seconds the terminal keeps this operation's result screen up, 1 to 60.
+        /// Null keeps the terminal's default (15). Sent as a JSON number; see <see cref="EcrReceiptTimeout"/>.
+        /// </summary>
+        public int? ReceiptTimeout { get; init; }
+    }
 
     /// <summary>
     /// Hub <c>/Ecr/CheckReachability</c>. Same body as
@@ -134,7 +161,8 @@ namespace AmwalPay.Ecr.WebService
                 amountMinorUnits: request.AmountMinorUnits,
                 merchantReference: request.MerchantReference,
                 transactionDateTime: request.TransactionDateTime,
-                customFields: request.CustomFields).Json;
+                customFields: request.CustomFields,
+                receiptTimeout: request.ReceiptTimeout).Json;
 
         public static JsonObject Void(EcrWebServiceVoidRequest request, string secureHashKey = "") =>
             EcrWebServiceMessage.Build(
@@ -147,7 +175,8 @@ namespace AmwalPay.Ecr.WebService
                 ecrId: request.EcrId,
                 stan: request.Stan,
                 merchantReference: request.MerchantReference,
-                transactionDateTime: request.TransactionDateTime).Json;
+                transactionDateTime: request.TransactionDateTime,
+                receiptTimeout: request.ReceiptTimeout).Json;
 
         public static JsonObject Refund(EcrWebServiceRefundRequest request, string secureHashKey = "") =>
             EcrWebServiceMessage.Build(
@@ -162,7 +191,8 @@ namespace AmwalPay.Ecr.WebService
                 stan: request.Stan,
                 originalTransactionDate: request.OriginalTransactionDate,
                 merchantReference: request.MerchantReference,
-                transactionDateTime: request.TransactionDateTime).Json;
+                transactionDateTime: request.TransactionDateTime,
+                receiptTimeout: request.ReceiptTimeout).Json;
 
         public static JsonObject TransactionStatus(EcrWebServiceTransactionStatusRequest request, string secureHashKey = "") =>
             EcrWebServiceMessage.Build(
@@ -192,7 +222,8 @@ namespace AmwalPay.Ecr.WebService
                 currencyCode: request.CurrencyCode,
                 ecrId: request.EcrId,
                 merchantReference: request.MerchantReference,
-                transactionDateTime: request.TransactionDateTime).Json;
+                transactionDateTime: request.TransactionDateTime,
+                receiptTimeout: request.ReceiptTimeout).Json;
 
         public static JsonObject CheckReachability(EcrWebServiceCheckReachabilityRequest request, string secureHashKey = "") =>
             EcrWebServiceMessage.BuildPlain(
