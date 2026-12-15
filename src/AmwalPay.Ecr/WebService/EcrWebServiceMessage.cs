@@ -83,7 +83,9 @@ namespace AmwalPay.Ecr.WebService
                 // (`RequestDateTimeIsRequired` when omitted).
                 ["requestDateTime"] = wireDateTime,
             };
-            if (timeout != null) body[EcrReceiptTimeout.Field] = timeout.Value;
+            // A string of digits on Web Service (the Hub's DTO takes text); the
+            // local links send a JSON number. Signed as receiptTimeout=N either way.
+            if (timeout != null) body[EcrReceiptTimeout.Field] = timeout.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
             switch (type)
             {
@@ -200,7 +202,9 @@ namespace AmwalPay.Ecr.WebService
                 ["transactionDateTime"] = wireDateTime,
                 ["requestDateTime"] = wireDateTime,
             };
-            if (timeout != null) body[EcrReceiptTimeout.Field] = timeout.Value;
+            // A string of digits on Web Service (the Hub's DTO takes text); the
+            // local links send a JSON number. Signed as receiptTimeout=N either way.
+            if (timeout != null) body[EcrReceiptTimeout.Field] = timeout.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
             var json = secureHashKey.Length == 0 ? body : WebServiceSecureHash.WithHash(body, secureHashKey);
             return (reference, json);

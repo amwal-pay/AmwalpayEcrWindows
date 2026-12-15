@@ -46,6 +46,7 @@ No existing member changed signature or was removed.
     `EcrWebServiceVoidRequest`, `EcrWebServiceRefundRequest` and
     `EcrWebServiceSettleRequest`.
   - Sent as a JSON number, e.g. `"receiptTimeout":30`, and signed like any other field.
+    Over Web Service it is text, `"receiptTimeout":"30"`: the Hub's API takes a string.
     A value outside 1 to 60 throws `ArgumentOutOfRangeException` before anything is
     sent. A terminal that receives an invalid value answers `ResponseCode` `30`.
   - The sample till has a "Result screen (s)" box on Sale, Void and Refund.

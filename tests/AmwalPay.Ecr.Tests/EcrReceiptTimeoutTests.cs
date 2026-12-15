@@ -192,8 +192,9 @@ namespace AmwalPay.Ecr.Tests
             foreach (var json in bodies)
             {
                 var received = Wire.Obj(EcrJson.Write(json));
-                Assert.Equal(JsonValueKind.Number, received["receiptTimeout"]!.GetValueKind());
-                Assert.Equal(30, received["receiptTimeout"]!.GetValue<int>());
+                // Text on Web Service: the Hub's DTO takes a string.
+                Assert.Equal(JsonValueKind.String, received["receiptTimeout"]!.GetValueKind());
+                Assert.Equal("30", received["receiptTimeout"]!.GetValue<string>());
                 Assert.Equal(received.Str(WebServiceSecureHash.Field), WebServiceSecureHash.Sign(received, key));
             }
         }
@@ -234,7 +235,7 @@ namespace AmwalPay.Ecr.Tests
             await terminal.SaleAsync(1.5m, "ORD-1", null, 25);
 
             var sent = Wire.Obj(body!);
-            Assert.Equal(25, sent["receiptTimeout"]!.GetValue<int>());
+            Assert.Equal("25", sent["receiptTimeout"]!.GetValue<string>());
             Assert.Equal(
                 sent.Str(WebServiceSecureHash.Field),
                 WebServiceSecureHash.Sign(sent, EcrTestConfigs.SecureHashKeyWebService));
