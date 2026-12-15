@@ -18,6 +18,8 @@ public sealed class MainForm : Form
     private readonly TextBox _originalReference = new();
     private readonly TextBox _merchantReference = new();
     private readonly DataGridView _customFields = new();
+    private readonly TextBox _receiptTimeout = new();
+    private readonly Label _receiptTimeoutLabel = new();
     private readonly TextBox _originalTerminalId = new();
     private readonly DateTimePicker _originalDate = new();
     private readonly CheckBox _lookUpByReference = new();
@@ -161,6 +163,12 @@ public sealed class MainForm : Form
         _customFieldsLabel.Text = "Receipt custom fields";
         ConfigureCustomFieldsGrid();
         AddLabeled(root, row++, _customFieldsLabel, _customFields);
+
+        // Seconds the terminal keeps the result screen up; blank = its default (15).
+        _receiptTimeoutLabel.Text = "Result screen (s)";
+        _receiptTimeout.MaxLength = 2;
+        _receiptTimeout.PlaceholderText = $"{EcrReceiptTimeout.MinSeconds}-{EcrReceiptTimeout.MaxSeconds}, blank = {EcrReceiptTimeout.DefaultSeconds}";
+        AddLabeled(root, row++, _receiptTimeoutLabel, _receiptTimeout);
 
         _useOtherTerminal.Text = "Original was on another terminal";
         _useOtherTerminal.AutoSize = true;
@@ -536,6 +544,8 @@ public sealed class MainForm : Form
         _merchantRefLabel.Visible = form.ShowMerchantReference;
         _customFields.Visible = form.ShowCustomFields;
         _customFieldsLabel.Visible = form.ShowCustomFields;
+        _receiptTimeout.Visible = form.ShowReceiptTimeout;
+        _receiptTimeoutLabel.Visible = form.ShowReceiptTimeout;
         _useOtherTerminal.Visible = form.ShowOtherTerminalSwitch;
         _originalTerminalId.Visible = form.ShowOriginalTerminal;
         _otherTerminalLabel.Visible = form.ShowOriginalTerminal;
@@ -566,6 +576,7 @@ public sealed class MainForm : Form
             CustomFieldRows = type == EcrTransactionType.Sale
                 ? CustomFieldRows()
                 : Array.Empty<(string Label, string Value)>(),
+            ReceiptTimeoutText = _receiptTimeout.Text,
         };
 
         var (_, request) = form.Validated(terminal.SerialNumber);
@@ -578,6 +589,7 @@ public sealed class MainForm : Form
                 form.Errors.OriginalReference,
                 form.Errors.MerchantReference,
                 form.Errors.CustomFields,
+                form.Errors.ReceiptTimeout,
                 form.Errors.OriginalTerminalId,
             }.Where(s => s != null)!);
             return;

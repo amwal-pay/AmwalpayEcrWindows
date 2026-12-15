@@ -69,10 +69,24 @@ namespace AmwalPay.Ecr
             decimal amount,
             string merchantReference,
             IReadOnlyList<EcrCustomField>? customFields,
+            CancellationToken cancellationToken = default) =>
+            SaleAsync(amount, merchantReference, customFields, receiptTimeout: null, cancellationToken);
+
+        /// <summary>A sale with custom receipt fields and the time the result screen stays up.</summary>
+        /// <param name="receiptTimeout">
+        /// Seconds the terminal keeps the result screen up, 1 to 60, on every link;
+        /// null keeps its default (15). See <see cref="EcrReceiptTimeout"/>.
+        /// </param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="receiptTimeout"/> is outside 1 to 60. Nothing was sent.</exception>
+        public Task<EcrResult> SaleAsync(
+            decimal amount,
+            string merchantReference,
+            IReadOnlyList<EcrCustomField>? customFields,
+            int? receiptTimeout,
             CancellationToken cancellationToken = default)
         {
-            if (_local != null) return _local.SaleAsync(amount, merchantReference, customFields, cancellationToken);
-            if (_web != null) return _web.SaleAsync(amount, merchantReference, customFields, cancellationToken);
+            if (_local != null) return _local.SaleAsync(amount, merchantReference, customFields, receiptTimeout, cancellationToken);
+            if (_web != null) return _web.SaleAsync(amount, merchantReference, customFields, receiptTimeout, cancellationToken);
             throw NoTransport();
         }
 
@@ -80,10 +94,24 @@ namespace AmwalPay.Ecr
             string receiptNumber,
             string originalTerminalId = "",
             string merchantReference = "",
+            CancellationToken cancellationToken = default) =>
+            VoidAsync(receiptNumber, originalTerminalId, merchantReference, receiptTimeout: null, cancellationToken);
+
+        /// <summary>A void, with the time its result screen stays up.</summary>
+        /// <param name="receiptTimeout">
+        /// Seconds the terminal keeps the result screen up, 1 to 60, on every link;
+        /// null keeps its default (15). See <see cref="EcrReceiptTimeout"/>.
+        /// </param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="receiptTimeout"/> is outside 1 to 60. Nothing was sent.</exception>
+        public Task<EcrResult> VoidAsync(
+            string receiptNumber,
+            string originalTerminalId,
+            string merchantReference,
+            int? receiptTimeout,
             CancellationToken cancellationToken = default)
         {
-            if (_local != null) return _local.VoidAsync(receiptNumber, originalTerminalId, merchantReference, cancellationToken);
-            if (_web != null) return _web.VoidAsync(receiptNumber, merchantReference, cancellationToken);
+            if (_local != null) return _local.VoidAsync(receiptNumber, originalTerminalId, merchantReference, receiptTimeout, cancellationToken);
+            if (_web != null) return _web.VoidAsync(receiptNumber, merchantReference, receiptTimeout, cancellationToken);
             throw NoTransport();
         }
 
@@ -93,15 +121,31 @@ namespace AmwalPay.Ecr
             string transactionDate,
             string originalTerminalId = "",
             string merchantReference = "",
+            CancellationToken cancellationToken = default) =>
+            RefundAsync(amount, receiptNumber, transactionDate, originalTerminalId, merchantReference, receiptTimeout: null, cancellationToken);
+
+        /// <summary>A refund, with the time its result screen stays up.</summary>
+        /// <param name="receiptTimeout">
+        /// Seconds the terminal keeps the result screen up, 1 to 60, on every link;
+        /// null keeps its default (15). See <see cref="EcrReceiptTimeout"/>.
+        /// </param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="receiptTimeout"/> is outside 1 to 60. Nothing was sent.</exception>
+        public Task<EcrResult> RefundAsync(
+            decimal amount,
+            string receiptNumber,
+            string transactionDate,
+            string originalTerminalId,
+            string merchantReference,
+            int? receiptTimeout,
             CancellationToken cancellationToken = default)
         {
             if (_local != null)
             {
-                return _local.RefundAsync(amount, receiptNumber, transactionDate, originalTerminalId, merchantReference, cancellationToken);
+                return _local.RefundAsync(amount, receiptNumber, transactionDate, originalTerminalId, merchantReference, receiptTimeout, cancellationToken);
             }
             if (_web != null)
             {
-                return _web.RefundAsync(amount, receiptNumber, transactionDate, merchantReference, cancellationToken);
+                return _web.RefundAsync(amount, receiptNumber, transactionDate, merchantReference, receiptTimeout, cancellationToken);
             }
             throw NoTransport();
         }
@@ -209,10 +253,23 @@ namespace AmwalPay.Ecr
         /// <param name="merchantReference">This request's own id (blank → generated).</param>
         public Task<EcrSettlement> SettlementAsync(
             string merchantReference = "",
+            CancellationToken cancellationToken = default) =>
+            SettlementAsync(merchantReference, receiptTimeout: null, cancellationToken);
+
+        /// <summary>Closes the current batch, with the time the settlement summary stays up.</summary>
+        /// <param name="merchantReference">This request's own id (blank → generated).</param>
+        /// <param name="receiptTimeout">
+        /// Seconds the terminal keeps the result screen up, 1 to 60, on every link;
+        /// null keeps its default (15). See <see cref="EcrReceiptTimeout"/>.
+        /// </param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="receiptTimeout"/> is outside 1 to 60. Nothing was sent.</exception>
+        public Task<EcrSettlement> SettlementAsync(
+            string merchantReference,
+            int? receiptTimeout,
             CancellationToken cancellationToken = default)
         {
-            if (_local != null) return _local.SettlementAsync(merchantReference, cancellationToken);
-            if (_web != null) return _web.SettlementAsync(merchantReference, cancellationToken);
+            if (_local != null) return _local.SettlementAsync(merchantReference, receiptTimeout, cancellationToken);
+            if (_web != null) return _web.SettlementAsync(merchantReference, receiptTimeout, cancellationToken);
             throw NoTransport();
         }
 

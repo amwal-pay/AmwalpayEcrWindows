@@ -135,11 +135,31 @@ namespace AmwalPay.Ecr
             string merchantReference,
             IReadOnlyList<EcrCustomField>? customFields,
             CancellationToken cancellationToken = default) =>
+            SaleAsync(amount, merchantReference, customFields, receiptTimeout: null, cancellationToken);
+
+        /// <summary>
+        /// Takes a payment, with custom receipt fields and the time the result
+        /// screen stays up on the terminal.
+        /// </summary>
+        /// <param name="merchantReference">As on the first overload; pass <c>""</c> to have the SDK generate one.</param>
+        /// <param name="customFields">As on the overload above; null sends none.</param>
+        /// <param name="receiptTimeout">
+        /// Seconds the terminal keeps the result screen up before it goes back to
+        /// idle, 1 to 60. Null keeps the terminal's default (15). See <see cref="EcrReceiptTimeout"/>.
+        /// </param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="receiptTimeout"/> is outside 1 to 60. Nothing was sent.</exception>
+        public Task<EcrResult> SaleAsync(
+            decimal amount,
+            string merchantReference,
+            IReadOnlyList<EcrCustomField>? customFields,
+            int? receiptTimeout,
+            CancellationToken cancellationToken = default) =>
             RunCoreAsync(
                 EcrTransactionType.Sale,
                 amount: amount,
                 merchantReference: merchantReference,
                 customFields: customFields,
+                receiptTimeout: receiptTimeout,
                 cancellationToken: cancellationToken);
 
         /// <summary>
@@ -156,11 +176,26 @@ namespace AmwalPay.Ecr
             string originalTerminalId = "",
             string merchantReference = "",
             CancellationToken cancellationToken = default) =>
-            RunAsync(
+            VoidAsync(receiptNumber, originalTerminalId, merchantReference, receiptTimeout: null, cancellationToken);
+
+        /// <summary>Cancels an earlier transaction in full, and says how long its result stays on screen.</summary>
+        /// <param name="receiptTimeout">
+        /// Seconds the terminal keeps the result screen up before it goes back to
+        /// idle, 1 to 60. Null keeps the terminal's default (15). See <see cref="EcrReceiptTimeout"/>.
+        /// </param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="receiptTimeout"/> is outside 1 to 60. Nothing was sent.</exception>
+        public Task<EcrResult> VoidAsync(
+            string receiptNumber,
+            string originalTerminalId,
+            string merchantReference,
+            int? receiptTimeout,
+            CancellationToken cancellationToken = default) =>
+            RunCoreAsync(
                 EcrTransactionType.Void,
                 originalStan: receiptNumber,
                 originalTerminalId: originalTerminalId,
                 merchantReference: merchantReference,
+                receiptTimeout: receiptTimeout,
                 cancellationToken: cancellationToken);
 
         /// <summary>Returns money against an earlier transaction, in full or in part.</summary>
@@ -173,13 +208,30 @@ namespace AmwalPay.Ecr
             string originalTerminalId = "",
             string merchantReference = "",
             CancellationToken cancellationToken = default) =>
-            RunAsync(
+            RefundAsync(amount, receiptNumber, transactionDate, originalTerminalId, merchantReference, receiptTimeout: null, cancellationToken);
+
+        /// <summary>Returns money against an earlier transaction, and says how long its result stays on screen.</summary>
+        /// <param name="receiptTimeout">
+        /// Seconds the terminal keeps the result screen up before it goes back to
+        /// idle, 1 to 60. Null keeps the terminal's default (15). See <see cref="EcrReceiptTimeout"/>.
+        /// </param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="receiptTimeout"/> is outside 1 to 60. Nothing was sent.</exception>
+        public Task<EcrResult> RefundAsync(
+            decimal amount,
+            string receiptNumber,
+            string transactionDate,
+            string originalTerminalId,
+            string merchantReference,
+            int? receiptTimeout,
+            CancellationToken cancellationToken = default) =>
+            RunCoreAsync(
                 EcrTransactionType.Refund,
                 amount: amount,
                 originalStan: receiptNumber,
                 originalTerminalId: originalTerminalId,
                 originalDate: transactionDate,
                 merchantReference: merchantReference,
+                receiptTimeout: receiptTimeout,
                 cancellationToken: cancellationToken);
 
         /// <summary>
@@ -341,13 +393,27 @@ namespace AmwalPay.Ecr
         /// did not settles on the retry.
         /// </summary>
         /// <param name="merchantReference">The till's own reference for the request.</param>
-        public async Task<EcrSettlement> SettlementAsync(
+        public Task<EcrSettlement> SettlementAsync(
             string merchantReference = "",
+            CancellationToken cancellationToken = default) =>
+            SettlementAsync(merchantReference, receiptTimeout: null, cancellationToken);
+
+        /// <summary>Closes the current batch, and says how long the settlement summary stays on screen.</summary>
+        /// <param name="merchantReference">The till's own reference for the request.</param>
+        /// <param name="receiptTimeout">
+        /// Seconds the terminal keeps the result screen up before it goes back to
+        /// idle, 1 to 60. Null keeps the terminal's default (15). See <see cref="EcrReceiptTimeout"/>.
+        /// </param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="receiptTimeout"/> is outside 1 to 60. Nothing was sent.</exception>
+        public async Task<EcrSettlement> SettlementAsync(
+            string merchantReference,
+            int? receiptTimeout,
             CancellationToken cancellationToken = default)
         {
             var message = Build(
                 EcrTransactionType.Settlement,
-                merchantReference: merchantReference);
+                merchantReference: merchantReference,
+                receiptTimeout: receiptTimeout);
 
             var answer = await ExchangeAsync(message, cancellationToken).ConfigureAwait(false);
             return answer.Failure != null
@@ -370,6 +436,23 @@ namespace AmwalPay.Ecr
             string originalDate = "",
             string merchantReference = "",
             CancellationToken cancellationToken = default) =>
+            RunAsync(type, amount, originalStan, originalTerminalId, originalDate, merchantReference, receiptTimeout: null, cancellationToken);
+
+        /// <summary>As the overload above, with the time the result screen stays up on the terminal.</summary>
+        /// <param name="receiptTimeout">
+        /// Seconds the terminal keeps the result screen up before it goes back to
+        /// idle, 1 to 60. Null keeps the terminal's default (15). See <see cref="EcrReceiptTimeout"/>.
+        /// </param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="receiptTimeout"/> is outside 1 to 60. Nothing was sent.</exception>
+        public Task<EcrResult> RunAsync(
+            EcrTransactionType type,
+            decimal? amount,
+            string originalStan,
+            string originalTerminalId,
+            string originalDate,
+            string merchantReference,
+            int? receiptTimeout,
+            CancellationToken cancellationToken = default) =>
             RunCoreAsync(
                 type,
                 amount: amount,
@@ -378,6 +461,7 @@ namespace AmwalPay.Ecr
                 originalDate: originalDate,
                 merchantReference: merchantReference,
                 customFields: null,
+                receiptTimeout: receiptTimeout,
                 cancellationToken: cancellationToken);
 
         private async Task<EcrResult> RunCoreAsync(
@@ -388,6 +472,7 @@ namespace AmwalPay.Ecr
             string originalDate = "",
             string merchantReference = "",
             IReadOnlyList<EcrCustomField>? customFields = null,
+            int? receiptTimeout = null,
             CancellationToken cancellationToken = default)
         {
             if (!type.MovesMoney())
@@ -411,7 +496,8 @@ namespace AmwalPay.Ecr
                 originalTerminalId: originalTerminalId,
                 originalDate: originalDate,
                 merchantReference: merchantReference,
-                customFields: customFields);
+                customFields: customFields,
+                receiptTimeout: receiptTimeout);
 
             var answer = await ExchangeAsync(message, cancellationToken).ConfigureAwait(false);
             return answer.Failure != null
@@ -474,7 +560,8 @@ namespace AmwalPay.Ecr
             string originalDate = "",
             string originalReference = "",
             string merchantReference = "",
-            IReadOnlyList<EcrCustomField>? customFields = null)
+            IReadOnlyList<EcrCustomField>? customFields = null,
+            int? receiptTimeout = null)
         {
             var message = EcrMessage.Build(
                 type: type,
@@ -486,7 +573,8 @@ namespace AmwalPay.Ecr
                 originalDate: originalDate,
                 originalReference: originalReference,
                 merchantReference: merchantReference,
-                customFields: customFields);
+                customFields: customFields,
+                receiptTimeout: receiptTimeout);
 
             _logger.Debug($"Sending {type.MessageType()} {message.MerchantReference} to {_channel.Endpoint}");
             _logger.Debug(EcrJson.Write(message.Json));

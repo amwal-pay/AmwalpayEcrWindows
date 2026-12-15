@@ -88,11 +88,13 @@ public static class TransactionRunner
                     request.Amount!.Value,
                     reference,
                     request.CustomFields,
+                    request.ReceiptTimeout,
                     cancellationToken).ConfigureAwait(false),
                 EcrTransactionType.Void => await session.VoidAsync(
                     request.ReceiptNumber,
                     request.OriginalTerminalId,
                     reference,
+                    request.ReceiptTimeout,
                     cancellationToken).ConfigureAwait(false),
                 EcrTransactionType.Refund => await session.RefundAsync(
                     request.Amount!.Value,
@@ -100,6 +102,7 @@ public static class TransactionRunner
                     request.TransactionDate,
                     request.OriginalTerminalId,
                     reference,
+                    request.ReceiptTimeout,
                     cancellationToken).ConfigureAwait(false),
                 _ => throw new InvalidOperationException($"Unsupported type {request.Type}"),
             };

@@ -29,6 +29,27 @@ No existing member changed signature or was removed.
     control characters in either. The label is trimmed; the value is sent as given.
   - A terminal that refuses the field answers `Declined` with `ResponseCode` `30`
     (format error). No transaction was started: correct the field and send a new sale.
+- Sale, Void, Refund and Settlement accept an optional `receiptTimeout`: how many
+  seconds the terminal keeps the result screen (approved, declined, or the settlement
+  summary) up before it goes back to idle. Whole seconds, 1 to 60; null keeps the
+  terminal's default of 15.
+  - New static class `EcrReceiptTimeout` with `MinSeconds` (1), `MaxSeconds` (60) and
+    `DefaultSeconds` (15).
+  - New overloads on `EcrTerminal`, `EcrOpenedSession` and `EcrWebServiceTerminal`:
+    `SaleAsync(amount, merchantReference, customFields, receiptTimeout, cancellationToken)`,
+    `VoidAsync(..., merchantReference, receiptTimeout, cancellationToken)`,
+    `RefundAsync(..., merchantReference, receiptTimeout, cancellationToken)` and
+    `SettlementAsync(merchantReference, receiptTimeout, cancellationToken)`, plus
+    `EcrTerminal.RunAsync(..., merchantReference, receiptTimeout, cancellationToken)`.
+    The existing overloads are unchanged and send no value.
+  - `ReceiptTimeout` (init property) on `EcrWebServiceSaleRequest`,
+    `EcrWebServiceVoidRequest`, `EcrWebServiceRefundRequest` and
+    `EcrWebServiceSettleRequest`.
+  - Sent as a JSON number, e.g. `"receiptTimeout":30`, and signed like any other field.
+    Over Web Service it is text, `"receiptTimeout":"30"`: the Hub's API takes a string.
+    A value outside 1 to 60 throws `ArgumentOutOfRangeException` before anything is
+    sent. A terminal that receives an invalid value answers `ResponseCode` `30`.
+  - The sample till has a "Result screen (s)" box on Sale, Void and Refund.
 
 ## 1.0.4 (2026-11-18)
 
