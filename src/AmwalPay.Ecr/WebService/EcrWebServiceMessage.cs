@@ -35,7 +35,9 @@ namespace AmwalPay.Ecr.WebService
             // Sale only; every other operation leaves it out.
             IReadOnlyList<EcrCustomField>? customFields = null,
             // Sale, Void, Refund and Settlement; a JSON number of seconds, 1 to 60.
-            int? receiptTimeout = null)
+            int? receiptTimeout = null,
+            // Sale only, inside customField: where the terminal shows the fields.
+            EcrPrintAt? printAt = null)
         {
             if (type == EcrTransactionType.Settlement)
             {
@@ -65,7 +67,7 @@ namespace AmwalPay.Ecr.WebService
             }
 
             var reference = EcrMessage.ResolveMerchantReference(merchantReference);
-            var customField = type == EcrTransactionType.Sale ? EcrCustomFields.Encode(customFields) : null;
+            var customField = type == EcrTransactionType.Sale ? EcrCustomFields.Encode(customFields, printAt) : null;
             var timeout = EcrReceiptTimeout.AppliesTo(type) ? EcrReceiptTimeout.Check(receiptTimeout) : null;
             var wireDateTime = transactionDateTime.Length != 0 ? transactionDateTime : Timestamp();
             var body = new JsonObject

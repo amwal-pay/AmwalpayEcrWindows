@@ -4,6 +4,34 @@ Notable changes to `AmwalPay.Ecr`. The format is based on Keep a Changelog 1.1.0
 release can add API or change behaviour (1.0.2 did both): pin an exact version and read
 the entry before you upgrade.
 
+## Unreleased
+
+### Changed
+
+- A sale says where the terminal shows its custom fields, and `customField` has a new
+  wire format. Custom fields have not reached a terminal in the market, so there is no
+  backward compatibility with the 1.0.5 form.
+  - New enum `EcrPrintAt` { `CardScreen` = 1, `Receipt` = 2, `Both` = 3 }: under the
+    amount on the card-reading screen only, on the receipt only, or both. One setting
+    for all of a sale's fields.
+  - New overloads on `EcrTerminal`, `EcrOpenedSession` and `EcrWebServiceTerminal`:
+    `SaleAsync(amount, merchantReference, customFields, printAt, receiptTimeout, cancellationToken)`.
+    The existing overloads are unchanged and send no `printAt`.
+  - `EcrWebServiceSaleRequest.PrintAt` (init property), written by
+    `EcrWebServiceRequestJson.Sale`.
+  - `customField` is still a JSON string, signed like any other field, but its text is
+    now an object with `printAt` first (a JSON integer, only when set) and then
+    `fields`, the entries in list order, each exactly `label` and `value`:
+    `"customField":"{\"printAt\":3,\"fields\":[{\"label\":\"Table\",\"value\":\"12\"},{\"label\":\"Branch\",\"value\":\"Muscat\"}]}"`.
+    Null `printAt` leaves the key out, and the terminal shows the fields on the
+    card-reading screen. No fields leaves `customField` out, whatever `printAt` says.
+    The same on Wi-Fi, USB cable and Web Service.
+  - Labels may now repeat. An undefined `printAt` (for example `(EcrPrintAt)7`)
+    throws `ArgumentException` before anything is sent; the other rules are unchanged.
+  - A terminal refuses the old object form, an entry with any other key, and a
+    `printAt` that is not an integer from 1 to 3, with `ResponseCode` `30`.
+  - The simulator has one "Custom fields shown on" selector.
+
 ## 1.0.5 (2026-12-13)
 
 No existing member changed signature or was removed.

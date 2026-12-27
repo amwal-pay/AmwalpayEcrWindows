@@ -33,7 +33,8 @@ public sealed record TransactionRequest(
     string OriginalReference = "",
     string MerchantReference = "",
     IReadOnlyList<EcrCustomField>? CustomFields = null,
-    int? ReceiptTimeout = null)
+    int? ReceiptTimeout = null,
+    EcrPrintAt? PrintAt = null)
 {
     public bool LooksUpByReference => OriginalReference.Length != 0;
 }
@@ -55,11 +56,17 @@ public sealed class TransactionFormState
     public string MerchantReference { get; set; } = "";
 
     /// <summary>
-    /// Receipt custom fields as typed, in grid order. Rows with both cells blank
-    /// are ignored. Sale only.
+    /// Custom fields as typed, in grid order. Rows with both cells blank are
+    /// ignored. Sale only.
     /// </summary>
     public IReadOnlyList<(string Label, string Value)> CustomFieldRows { get; set; } =
         Array.Empty<(string Label, string Value)>();
+
+    /// <summary>
+    /// Where the terminal shows all the custom fields. Null is "Default (card
+    /// screen)": no <c>printAt</c> is sent.
+    /// </summary>
+    public EcrPrintAt? PrintAt { get; set; }
 
     /// <summary>
     /// Seconds the terminal keeps the result screen up, as typed. Blank keeps the
@@ -160,7 +167,8 @@ public sealed class TransactionFormState
                 ? ""
                 : ShowMerchantReference ? MerchantReference.Trim() : "",
             CustomFields: customFields.Count == 0 ? null : customFields,
-            ReceiptTimeout: receiptTimeout);
+            ReceiptTimeout: receiptTimeout,
+            PrintAt: customFields.Count == 0 ? null : PrintAt);
 
         return (this, request);
     }
@@ -200,7 +208,6 @@ public sealed class TransactionFormState
         {
             return $"At most {EcrCustomField.MaxFields} custom fields";
         }
-        var labels = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < fields.Count; i++)
         {
             var row = i + 1;
@@ -219,7 +226,6 @@ public sealed class TransactionFormState
             {
                 return $"Custom field {row}: no '&', '=', line breaks or tabs";
             }
-            if (!labels.Add(label)) return $"Custom field {row}: label \"{label}\" is already used";
         }
         return null;
     }

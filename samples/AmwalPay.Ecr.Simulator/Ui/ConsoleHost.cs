@@ -218,7 +218,11 @@ public sealed class ConsoleHost
             }
         }
         if (form.ShowMerchantReference) form.MerchantReference = Prompt("Merchant reference (optional)", "");
-        if (form.ShowCustomFields) form.CustomFieldRows = PromptCustomFields();
+        if (form.ShowCustomFields)
+        {
+            form.CustomFieldRows = PromptCustomFields();
+            if (form.CustomFieldRows.Count != 0) form.PrintAt = PromptPrintAt();
+        }
         if (form.ShowReceiptTimeout)
         {
             form.ReceiptTimeoutText = Prompt(
@@ -296,11 +300,24 @@ public sealed class ConsoleHost
         }
     }
 
-    // Up to EcrCustomField.MaxFields label/value pairs for the receipt; an empty
-    // label ends the list.
+    // Where the terminal shows all the custom fields; blank sends no printAt
+    // (the terminal shows them on the card-reading screen).
+    private static EcrPrintAt? PromptPrintAt()
+    {
+        var answer = Prompt("Custom fields shown on: blank = default (card screen), 1 = card screen, 2 = receipt, 3 = both", "").Trim();
+        return answer switch
+        {
+            "1" => EcrPrintAt.CardScreen,
+            "2" => EcrPrintAt.Receipt,
+            "3" => EcrPrintAt.Both,
+            _ => null,
+        };
+    }
+
+    // Up to EcrCustomField.MaxFields label/value pairs; an empty label ends the list.
     private static IReadOnlyList<(string Label, string Value)> PromptCustomFields()
     {
-        Console.Write("Add receipt custom fields? [y/N]: ");
+        Console.Write("Add custom fields? [y/N]: ");
         if (!(Console.ReadLine() ?? "").Trim().StartsWith("y", StringComparison.OrdinalIgnoreCase))
         {
             return Array.Empty<(string Label, string Value)>();

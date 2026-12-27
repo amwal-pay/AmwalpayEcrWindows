@@ -58,7 +58,9 @@ namespace AmwalPay.Ecr.Internal
             string originalReference = "",
             string merchantReference = "",
             IReadOnlyList<EcrCustomField>? customFields = null,
-            int? receiptTimeout = null)
+            int? receiptTimeout = null,
+            // Sale only, with the custom fields: where the terminal shows them.
+            EcrPrintAt? printAt = null)
         {
             var reference = ResolveMerchantReference(merchantReference);
             // Checked before anything is built, like the custom fields: a value the
@@ -67,7 +69,7 @@ namespace AmwalPay.Ecr.Internal
             // Checked with the reference, before anything is built: a field the
             // terminal would refuse is the caller's mistake, not a lost sale.
             // Sale only; any other type never carries it.
-            var customField = type == EcrTransactionType.Sale ? EcrCustomFields.Encode(customFields) : null;
+            var customField = type == EcrTransactionType.Sale ? EcrCustomFields.Encode(customFields, printAt) : null;
             var body = new JsonObject
             {
                 ["version"] = ProtocolVersion,

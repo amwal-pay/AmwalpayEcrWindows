@@ -27,12 +27,21 @@ namespace AmwalPay.Ecr.WebService
         string TransactionDateTime = "") : IEcrWebServiceRequest
     {
         /// <summary>
-        /// Label/value pairs printed on the receipt, in list order, sent as
+        /// Label/value pairs shown on the card-reading screen, the receipt or both
+        /// (<see cref="PrintAt"/>), in list order, sent as
         /// <c>customField</c>. Null or empty sends none. An init property rather
         /// than a constructor parameter, so the constructor and <c>Deconstruct</c>
         /// keep their shape. See <see cref="EcrCustomField"/> for the limits.
         /// </summary>
         public IReadOnlyList<EcrCustomField>? CustomFields { get; init; }
+
+        /// <summary>
+        /// Where the terminal shows all of <see cref="CustomFields"/>, sent as its
+        /// number in <c>customField</c>'s <c>printAt</c>. Null leaves it out and the
+        /// terminal shows them on the card-reading screen. Ignored when there are no
+        /// fields. An undefined value throws <see cref="System.ArgumentException"/>.
+        /// </summary>
+        public EcrPrintAt? PrintAt { get; init; }
 
         /// <summary>
         /// Seconds the terminal keeps the approved or declined screen up, 1 to 60.
@@ -162,7 +171,8 @@ namespace AmwalPay.Ecr.WebService
                 merchantReference: request.MerchantReference,
                 transactionDateTime: request.TransactionDateTime,
                 customFields: request.CustomFields,
-                receiptTimeout: request.ReceiptTimeout).Json;
+                receiptTimeout: request.ReceiptTimeout,
+                printAt: request.PrintAt).Json;
 
         public static JsonObject Void(EcrWebServiceVoidRequest request, string secureHashKey = "") =>
             EcrWebServiceMessage.Build(

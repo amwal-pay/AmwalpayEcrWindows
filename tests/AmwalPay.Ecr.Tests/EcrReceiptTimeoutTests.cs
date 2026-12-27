@@ -108,7 +108,7 @@ namespace AmwalPay.Ecr.Tests
 
             var sent = Wire.Obj(Assert.Single(channel.Requests));
             Assert.Equal(30, sent["receiptTimeout"]!.GetValue<int>());
-            Assert.Equal("""{"Table":"12"}""", sent.Str("customField"));
+            Assert.Equal("""{"fields":[{"label":"Table","value":"12"}]}""", sent.Str("customField"));
         }
 
         [Fact]

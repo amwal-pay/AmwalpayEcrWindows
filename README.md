@@ -111,18 +111,37 @@ EcrResult result = await session.SaleAsync(1.234m, reference);
 
 Read `result` with the switch in [Read the result](#read-the-result).
 
-To print your own lines on the receipt, pass custom fields. The terminal prints them as `Label: Value`, in list order, just above the MERCHANT COPY / CUSTOMER COPY label, on both copies and on reprints. Two fields share a line when they fit on it together; otherwise a field has a line of its own, and long text wraps.
+To show your own lines to the cashier and the customer, pass custom fields. The terminal shows them as `Label: Value`, in list order, where the sale's `printAt` says. It is one setting for all of the sale's fields:
+
+| `printAt`                    | Where                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `null` (or an overload without it) | Card-reading screen only: the terminal's default.                                                 |
+| `EcrPrintAt.CardScreen` (1)  | Under the amount on the card-reading screen, so both can check them before paying.                      |
+| `EcrPrintAt.Receipt` (2)     | On the receipt only, just above the MERCHANT COPY / CUSTOMER COPY label, on both copies and on reprints. |
+| `EcrPrintAt.Both` (3)        | On the card-reading screen and on the receipt.                                                          |
+
+On the card-reading screen the fields are read-only, long values wrap and a long list scrolls; the amount and the payment prompt stay in view. On the receipt two fields share a line when they fit on it together; otherwise a field has a line of its own, and long text wraps. Arabic and English text are both shown as given.
 
 ```csharp
 var fields = new[]
 {
     new EcrCustomField("Table", "12"),
     new EcrCustomField("Waiter", "Ali"),
+    new EcrCustomField("الفرع", "مسقط"),
 };
+// Card-reading screen (the terminal's default):
 EcrResult result = await session.SaleAsync(1.234m, reference, fields);
+// Card-reading screen and receipt:
+EcrResult both = await session.SaleAsync(1.234m, reference, fields, EcrPrintAt.Both, receiptTimeout: null);
 ```
 
-Sale only, over Wi-Fi, USB cable, and Web Service (`EcrWebServiceSaleRequest.CustomFields` when you build the request yourself). App to App does not support it. Up to 10 fields. A label is 1 to 50 characters after trimming and unique; a value is up to 250 characters and may be empty. Neither may contain `&`, `=`, a line break, or another control character. A field that breaks a rule throws `ArgumentException` before anything is sent. A terminal that refuses the field answers `Declined` with `ResponseCode` `30` (format error) and starts no transaction: fix the field and send a new sale with a new reference.
+Sale only, over Wi-Fi, USB cable, and Web Service (`EcrWebServiceSaleRequest.CustomFields` and `.PrintAt` when you build the request yourself). App to App does not support it. Up to 10 fields. A label is 1 to 50 characters after trimming, and labels may repeat; a value is up to 250 characters and may be empty. Neither may contain `&`, `=`, a line break, or another control character. `printAt` is null or one of the three `EcrPrintAt` values. A field that breaks a rule, or an undefined `printAt` such as `(EcrPrintAt)7`, throws `ArgumentException` before anything is sent. A terminal that refuses the field answers `Declined` with `ResponseCode` `30` (format error) and starts no transaction: fix the field and send a new sale with a new reference. With no fields nothing is sent, whatever `printAt` says, and the sale is shown as before.
+
+On the wire `customField` is a JSON string, signed like any other field, whose text is a JSON object: `printAt` first, as a JSON integer and only when set, then `fields`, each entry exactly `label` and `value`, in list order:
+
+```json
+"customField": "{\"printAt\":3,\"fields\":[{\"label\":\"Table\",\"value\":\"12\"},{\"label\":\"Branch\",\"value\":\"Muscat\"}]}"
+```
 
 #### How long the result stays on screen
 

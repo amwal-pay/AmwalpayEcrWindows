@@ -42,6 +42,8 @@ public sealed class MainForm : Form
     private readonly Label _referenceLabel = new();
     private readonly Label _merchantRefLabel = new();
     private readonly Label _customFieldsLabel = new();
+    private readonly ComboBox _printAtCombo = new();
+    private readonly Label _printAtLabel = new();
     private readonly Label _dateLabel = new();
     private readonly Label _otherTerminalLabel = new();
 
@@ -160,9 +162,16 @@ public sealed class MainForm : Form
         _merchantRefLabel.Text = "Merchant reference";
         AddLabeled(root, row++, _merchantRefLabel, _merchantReference);
 
-        _customFieldsLabel.Text = "Receipt custom fields";
+        _customFieldsLabel.Text = "Custom fields";
         ConfigureCustomFieldsGrid();
         AddLabeled(root, row++, _customFieldsLabel, _customFields);
+
+        // One setting for all the custom fields; the first item sends no printAt.
+        _printAtLabel.Text = "Custom fields shown on";
+        _printAtCombo.DropDownStyle = ComboBoxStyle.DropDownList;
+        _printAtCombo.Items.AddRange(PrintAtItem.All);
+        _printAtCombo.SelectedIndex = 0;
+        AddLabeled(root, row++, _printAtLabel, _printAtCombo);
 
         // Seconds the terminal keeps the result screen up; blank = its default (15).
         _receiptTimeoutLabel.Text = "Result screen (s)";
@@ -356,8 +365,8 @@ public sealed class MainForm : Form
         return panel;
     }
 
-    // Sale only: up to EcrCustomField.MaxFields label/value rows, printed on the
-    // receipt in grid order. The new-row line goes away once the grid is full.
+    // Sale only: up to EcrCustomField.MaxFields label/value rows, shown where
+    // "Custom fields shown on" says, in grid order. The new-row line goes away once the grid is full.
     private void ConfigureCustomFieldsGrid()
     {
         _customFields.Height = 150;
@@ -544,6 +553,8 @@ public sealed class MainForm : Form
         _merchantRefLabel.Visible = form.ShowMerchantReference;
         _customFields.Visible = form.ShowCustomFields;
         _customFieldsLabel.Visible = form.ShowCustomFields;
+        _printAtCombo.Visible = form.ShowCustomFields;
+        _printAtLabel.Visible = form.ShowCustomFields;
         _receiptTimeout.Visible = form.ShowReceiptTimeout;
         _receiptTimeoutLabel.Visible = form.ShowReceiptTimeout;
         _useOtherTerminal.Visible = form.ShowOtherTerminalSwitch;
@@ -576,6 +587,7 @@ public sealed class MainForm : Form
             CustomFieldRows = type == EcrTransactionType.Sale
                 ? CustomFieldRows()
                 : Array.Empty<(string Label, string Value)>(),
+            PrintAt = (_printAtCombo.SelectedItem as PrintAtItem)?.Value,
             ReceiptTimeoutText = _receiptTimeout.Text,
         };
 
@@ -741,6 +753,19 @@ public sealed class MainForm : Form
     private sealed record TerminalItem(Terminal Terminal)
     {
         public override string ToString() => Terminal.ToString();
+    }
+
+    private sealed record PrintAtItem(string Label, EcrPrintAt? Value)
+    {
+        public static readonly object[] All =
+        {
+            new PrintAtItem("Default (card screen)", null),
+            new PrintAtItem("Card screen", EcrPrintAt.CardScreen),
+            new PrintAtItem("Receipt", EcrPrintAt.Receipt),
+            new PrintAtItem("Both", EcrPrintAt.Both),
+        };
+
+        public override string ToString() => Label;
     }
 
     private sealed record TypeItem(EcrTransactionType Type)
