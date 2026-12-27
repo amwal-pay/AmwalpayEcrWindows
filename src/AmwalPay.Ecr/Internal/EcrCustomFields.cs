@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 
 namespace AmwalPay.Ecr.Internal
@@ -9,10 +10,14 @@ namespace AmwalPay.Ecr.Internal
     /// request value.
     /// <para>
     /// The value is a JSON <b>string</b> whose text is a JSON object,
-    /// <c>{"Label":"Value",...}</c>. A top-level string is signed by the existing
-    /// <c>key=value&amp;...</c> composition with no change to it; a nested object
-    /// would be left out of the signature. The text is written pair by pair from
-    /// the list, because the receipt prints the fields in the order of the keys.
+    /// <c>{"printAt":3,"fields":[{"label":"Table","value":"12"},{"label":"Branch","value":"Muscat"}]}</c>:
+    /// <c>printAt</c> first (a JSON integer, 1 to 3) and only when the sale's
+    /// <see cref="EcrPrintAt"/> is set, then <c>fields</c>, whose entries have
+    /// exactly <c>label</c> and <c>value</c>. A top-level string is signed by the
+    /// existing <c>key=value&amp;...</c> composition with no change to it; a
+    /// nested object would be left out of the signature. The entries are written
+    /// in the order of the list, because the terminal shows the fields in that
+    /// order.
     /// </para>
     /// </summary>
     internal static class EcrCustomFields
@@ -22,11 +27,21 @@ namespace AmwalPay.Ecr.Internal
 
         /// <summary>
         /// The <c>customField</c> value, or null when there are no fields (the key is
-        /// then left out: never <c>""</c> or <c>"{}"</c>).
+        /// then left out, whatever <paramref name="printAt"/> says: never <c>""</c>
+        /// or an empty <c>fields</c>).
         /// </summary>
-        /// <exception cref="ArgumentException">A field breaks one of the rules on <see cref="EcrCustomField"/>.</exception>
-        public static string? Encode(IReadOnlyList<EcrCustomField>? fields)
+        /// <exception cref="ArgumentException">
+        /// A field breaks one of the rules on <see cref="EcrCustomField"/>, or
+        /// <paramref name="printAt"/> is not a defined <see cref="EcrPrintAt"/>.
+        /// </exception>
+        public static string? Encode(IReadOnlyList<EcrCustomField>? fields, EcrPrintAt? printAt = null)
         {
+            // Checked even with no fields: an undefined value is the caller's mistake.
+            if (printAt.HasValue && !Enum.IsDefined(typeof(EcrPrintAt), printAt.Value))
+            {
+                throw new ArgumentException(
+                    $"printAt: must be CardScreen (1), Receipt (2) or Both (3), was {(int)printAt.Value}");
+            }
             if (fields == null || fields.Count == 0) return null;
             if (fields.Count > EcrCustomField.MaxFields)
             {
@@ -34,8 +49,12 @@ namespace AmwalPay.Ecr.Internal
                     $"customFields: at most {EcrCustomField.MaxFields} fields, was {fields.Count}");
             }
 
-            var seen = new HashSet<string>(StringComparer.Ordinal);
             var text = new StringBuilder("{");
+            if (printAt.HasValue)
+            {
+                text.Append("\"printAt\":").Append(((int)printAt.Value).ToString(CultureInfo.InvariantCulture)).Append(',');
+            }
+            text.Append("\"fields\":[");
             for (var i = 0; i < fields.Count; i++)
             {
                 var field = fields[i]
@@ -59,20 +78,18 @@ namespace AmwalPay.Ecr.Internal
                         $"customFields[{i}].value: at most {EcrCustomField.MaxValueLength} characters, was {value.Length}");
                 }
                 CheckCharacters(value, $"customFields[{i}].value");
-                if (!seen.Add(label))
-                {
-                    throw new ArgumentException($"customFields[{i}].label: \"{label}\" is used more than once");
-                }
 
                 if (i > 0) text.Append(',');
-                text.Append(EcrJson.Quote(label)).Append(':').Append(EcrJson.Quote(value));
+                text.Append("{\"label\":").Append(EcrJson.Quote(label))
+                    .Append(",\"value\":").Append(EcrJson.Quote(value))
+                    .Append('}');
             }
-            return text.Append('}').ToString();
+            return text.Append("]}").ToString();
         }
 
         // '&' and '=' are the separators of a signed message's input, as for the
         // merchant reference. Control characters (line breaks and tabs included)
-        // would break the receipt line.
+        // would break the receipt line and the card-reading screen's.
         private static void CheckCharacters(string text, string name)
         {
             foreach (var c in text)

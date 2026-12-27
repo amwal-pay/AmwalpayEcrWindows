@@ -121,12 +121,14 @@ namespace AmwalPay.Ecr
             SaleAsync(amount, merchantReference, customFields: null, cancellationToken);
 
         /// <summary>
-        /// Takes a payment, with label/value pairs printed on the receipt just above
-        /// the MERCHANT COPY / CUSTOMER COPY label.
+        /// Takes a payment, with label/value pairs the terminal shows under the amount
+        /// on its card-reading screen. To have them printed on the receipt, just
+        /// above the MERCHANT COPY / CUSTOMER COPY label, or both, pass an
+        /// <see cref="EcrPrintAt"/> to the overload that takes one.
         /// </summary>
         /// <param name="merchantReference">As on the overload above; pass <c>""</c> to have the SDK generate one.</param>
         /// <param name="customFields">
-        /// Printed in this order, one <c>Label: Value</c> line each. Null or empty
+        /// Shown in this order, one <c>Label: Value</c> line each. Null or empty
         /// sends none. See <see cref="EcrCustomField"/> for the limits.
         /// </param>
         /// <exception cref="ArgumentException">A field breaks a rule on <see cref="EcrCustomField"/>. Nothing was sent.</exception>
@@ -138,7 +140,7 @@ namespace AmwalPay.Ecr
             SaleAsync(amount, merchantReference, customFields, receiptTimeout: null, cancellationToken);
 
         /// <summary>
-        /// Takes a payment, with custom receipt fields and the time the result
+        /// Takes a payment, with custom fields and the time the result
         /// screen stays up on the terminal.
         /// </summary>
         /// <param name="merchantReference">As on the first overload; pass <c>""</c> to have the SDK generate one.</param>
@@ -154,11 +156,39 @@ namespace AmwalPay.Ecr
             IReadOnlyList<EcrCustomField>? customFields,
             int? receiptTimeout,
             CancellationToken cancellationToken = default) =>
+            SaleAsync(amount, merchantReference, customFields, printAt: null, receiptTimeout, cancellationToken);
+
+        /// <summary>
+        /// Takes a payment, with custom fields, where the terminal shows them, and
+        /// the time the result screen stays up on the terminal.
+        /// </summary>
+        /// <param name="merchantReference">As on the first overload; pass <c>""</c> to have the SDK generate one.</param>
+        /// <param name="customFields">As on the overloads above; null sends none.</param>
+        /// <param name="printAt">
+        /// Where the terminal shows all of <paramref name="customFields"/>: the
+        /// card-reading screen, the receipt, or both. Null leaves it out and the
+        /// terminal shows them on the card-reading screen. Ignored when there are
+        /// no fields.
+        /// </param>
+        /// <param name="receiptTimeout">As on the overload above; null keeps the terminal's default (15).</param>
+        /// <exception cref="ArgumentException">
+        /// A field breaks a rule on <see cref="EcrCustomField"/>, or <paramref name="printAt"/>
+        /// is not a defined <see cref="EcrPrintAt"/>. Nothing was sent.
+        /// </exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="receiptTimeout"/> is outside 1 to 60. Nothing was sent.</exception>
+        public Task<EcrResult> SaleAsync(
+            decimal amount,
+            string merchantReference,
+            IReadOnlyList<EcrCustomField>? customFields,
+            EcrPrintAt? printAt,
+            int? receiptTimeout,
+            CancellationToken cancellationToken = default) =>
             RunCoreAsync(
                 EcrTransactionType.Sale,
                 amount: amount,
                 merchantReference: merchantReference,
                 customFields: customFields,
+                printAt: printAt,
                 receiptTimeout: receiptTimeout,
                 cancellationToken: cancellationToken);
 
@@ -473,7 +503,8 @@ namespace AmwalPay.Ecr
             string merchantReference = "",
             IReadOnlyList<EcrCustomField>? customFields = null,
             int? receiptTimeout = null,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            EcrPrintAt? printAt = null)
         {
             if (!type.MovesMoney())
             {
@@ -497,7 +528,8 @@ namespace AmwalPay.Ecr
                 originalDate: originalDate,
                 merchantReference: merchantReference,
                 customFields: customFields,
-                receiptTimeout: receiptTimeout);
+                receiptTimeout: receiptTimeout,
+                printAt: printAt);
 
             var answer = await ExchangeAsync(message, cancellationToken).ConfigureAwait(false);
             return answer.Failure != null
@@ -561,7 +593,8 @@ namespace AmwalPay.Ecr
             string originalReference = "",
             string merchantReference = "",
             IReadOnlyList<EcrCustomField>? customFields = null,
-            int? receiptTimeout = null)
+            int? receiptTimeout = null,
+            EcrPrintAt? printAt = null)
         {
             var message = EcrMessage.Build(
                 type: type,
@@ -574,7 +607,8 @@ namespace AmwalPay.Ecr
                 originalReference: originalReference,
                 merchantReference: merchantReference,
                 customFields: customFields,
-                receiptTimeout: receiptTimeout);
+                receiptTimeout: receiptTimeout,
+                printAt: printAt);
 
             _logger.Debug($"Sending {type.MessageType()} {message.MerchantReference} to {_channel.Endpoint}");
             _logger.Debug(EcrJson.Write(message.Json));

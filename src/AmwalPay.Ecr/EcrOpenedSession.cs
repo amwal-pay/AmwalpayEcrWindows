@@ -61,7 +61,9 @@ namespace AmwalPay.Ecr
             SaleAsync(amount, merchantReference, customFields: null, cancellationToken);
 
         /// <summary>
-        /// A sale with label/value pairs printed on the receipt, in list order.
+        /// A sale with label/value pairs shown on the card-reading screen, in list
+        /// order. Pass an <see cref="EcrPrintAt"/> to the overload that takes one for
+        /// the receipt or both.
         /// Wi-Fi, USB cable and Web Service carry them as <c>customField</c>.
         /// </summary>
         /// <exception cref="ArgumentException">A field breaks a rule on <see cref="EcrCustomField"/>. Nothing was sent.</exception>
@@ -72,7 +74,7 @@ namespace AmwalPay.Ecr
             CancellationToken cancellationToken = default) =>
             SaleAsync(amount, merchantReference, customFields, receiptTimeout: null, cancellationToken);
 
-        /// <summary>A sale with custom receipt fields and the time the result screen stays up.</summary>
+        /// <summary>A sale with custom fields and the time the result screen stays up.</summary>
         /// <param name="receiptTimeout">
         /// Seconds the terminal keeps the result screen up, 1 to 60, on every link;
         /// null keeps its default (15). See <see cref="EcrReceiptTimeout"/>.
@@ -83,10 +85,32 @@ namespace AmwalPay.Ecr
             string merchantReference,
             IReadOnlyList<EcrCustomField>? customFields,
             int? receiptTimeout,
+            CancellationToken cancellationToken = default) =>
+            SaleAsync(amount, merchantReference, customFields, printAt: null, receiptTimeout, cancellationToken);
+
+        /// <summary>A sale with custom fields, where the terminal shows them, and the time the result screen stays up.</summary>
+        /// <param name="printAt">
+        /// Where the terminal shows all of <paramref name="customFields"/>: the
+        /// card-reading screen, the receipt, or both. Null leaves it out and the
+        /// terminal shows them on the card-reading screen. Ignored when there are
+        /// no fields.
+        /// </param>
+        /// <param name="receiptTimeout">As on the overload above; null keeps the terminal's default (15).</param>
+        /// <exception cref="ArgumentException">
+        /// A field breaks a rule on <see cref="EcrCustomField"/>, or <paramref name="printAt"/>
+        /// is not a defined <see cref="EcrPrintAt"/>. Nothing was sent.
+        /// </exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="receiptTimeout"/> is outside 1 to 60. Nothing was sent.</exception>
+        public Task<EcrResult> SaleAsync(
+            decimal amount,
+            string merchantReference,
+            IReadOnlyList<EcrCustomField>? customFields,
+            EcrPrintAt? printAt,
+            int? receiptTimeout,
             CancellationToken cancellationToken = default)
         {
-            if (_local != null) return _local.SaleAsync(amount, merchantReference, customFields, receiptTimeout, cancellationToken);
-            if (_web != null) return _web.SaleAsync(amount, merchantReference, customFields, receiptTimeout, cancellationToken);
+            if (_local != null) return _local.SaleAsync(amount, merchantReference, customFields, printAt, receiptTimeout, cancellationToken);
+            if (_web != null) return _web.SaleAsync(amount, merchantReference, customFields, printAt, receiptTimeout, cancellationToken);
             throw NoTransport();
         }
 
